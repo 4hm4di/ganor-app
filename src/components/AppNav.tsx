@@ -75,9 +75,9 @@ export function AppNav({ name, email, logo, staff, hqOnly, hqRole }: Props) {
       <div className="wrap topbar__in">
         <Link href={home} className="topbar__logo" aria-label={hq ? "Ganor HQ" : "Ganor dashboard"}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="logo-light" src="/brand/ganor-lockup-indigo.svg" alt="Ganor" width={118} height={22} />
+          <img className="logo-light" src="/brand/ganor-lockup-indigo.svg" alt="Ganor" width={111} height={22} />
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="logo-dark" src="/brand/ganor-lockup-white.svg" alt="Ganor" width={118} height={22} />
+          <img className="logo-dark" src="/brand/ganor-lockup-white.svg" alt="Ganor" width={111} height={22} />
           {hq && <span className="hqtag">HQ</span>}
         </Link>
 
@@ -139,9 +139,9 @@ export function AppNav({ name, email, logo, staff, hqOnly, hqRole }: Props) {
           <div className="appsheet__bar">
             <Link href={home} className="topbar__logo" aria-label={hq ? "Ganor HQ" : "Ganor dashboard"}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img className="logo-light" src="/brand/ganor-lockup-indigo.svg" alt="Ganor" width={118} height={22} />
+              <img className="logo-light" src="/brand/ganor-lockup-indigo.svg" alt="Ganor" width={111} height={22} />
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img className="logo-dark" src="/brand/ganor-lockup-white.svg" alt="Ganor" width={118} height={22} />
+              <img className="logo-dark" src="/brand/ganor-lockup-white.svg" alt="Ganor" width={111} height={22} />
               {hq && <span className="hqtag">HQ</span>}
             </Link>
             <button type="button" className="burger burger--x" aria-label="Close menu" onClick={() => setSheet(false)} autoFocus>

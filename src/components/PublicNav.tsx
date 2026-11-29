@@ -15,9 +15,9 @@ export function PublicNav() {
         <div className="wrap topbar__in">
           <span className="topbar__logo">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="logo-light" src="/brand/ganor-lockup-indigo.svg" alt="Ganor" width={118} height={22} />
+            <img className="logo-light" src="/brand/ganor-lockup-indigo.svg" alt="Ganor" width={111} height={22} />
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="logo-dark" src="/brand/ganor-lockup-white.svg" alt="Ganor" width={118} height={22} />
+            <img className="logo-dark" src="/brand/ganor-lockup-white.svg" alt="Ganor" width={111} height={22} />
             <span className="hqtag">{scanner ? "Gate" : "HQ"}</span>
           </span>
         </div>
@@ -29,9 +29,9 @@ export function PublicNav() {
       <div className="wrap topbar__in">
         <Link href="/" className="topbar__logo" aria-label="Ganor home">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="logo-light" src="/brand/ganor-lockup-indigo.svg" alt="Ganor" width={118} height={22} />
+          <img className="logo-light" src="/brand/ganor-lockup-indigo.svg" alt="Ganor" width={111} height={22} />
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="logo-dark" src="/brand/ganor-lockup-white.svg" alt="Ganor" width={118} height={22} />
+          <img className="logo-dark" src="/brand/ganor-lockup-white.svg" alt="Ganor" width={111} height={22} />
         </Link>
         <nav className="topbar__nav" aria-label="Main">
           <Link href="/events" className="topbar__link">Find events</Link>

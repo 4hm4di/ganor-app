@@ -1,22 +1,49 @@
-import { LOADER_PATH, SYMBOL_PATH } from "./brandPaths"
+import { useId } from "react"
+import { PIN_PATH, SYMBOL_PATH } from "./brandPaths"
 
-// The Ganor loader: the symbol swings round and settles, the same motion as the landing page gate.
-// CSS drives the motion (not SMIL) so it can calm down under prefers-reduced-motion.
-// The viewBox is padded so the corners never clip while the symbol rotates (a 120 square needs 170 to turn).
+// The Ganor loader IS the logo reveal on a 2.2 s loop: the route (ring) sweeps in from 12 o'clock,
+// the pin's point swings round to 232 degrees, the G closes and holds, then fades and starts again.
+// SMIL drives it so it runs without JavaScript; globals.css swaps in the still G under prefers-reduced-motion.
+const DUR = "2.2s"
+const SPL = "0.65 0 0.35 1"
+
 export function Loader({ size = 24, label, className = "" }: { size?: number; label?: string; className?: string }) {
+  const id = useId().replace(/:/g, "")
+  const mask = `gl-${id}`
   return (
     <svg
       className={`loader ${className}`}
       width={size}
       height={size}
-      viewBox="-26 -26 172 172"
+      viewBox="0 0 120 120"
       overflow="visible"
       role={label ? "img" : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
       focusable="false"
     >
-      <path className="loader__mark" fill="currentColor" fillRule="evenodd" d={LOADER_PATH} />
+      <defs>
+        <mask id={mask} maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="120">
+          <rect width="120" height="120" fill="#fff" />
+          <g>
+            <path fill="#000" d={PIN_PATH} />
+            <animateTransform attributeName="transform" type="rotate" dur={DUR} repeatCount="indefinite"
+              values="142 60 60;142 60 60;-12 60 60;4 60 60;0 60 60;0 60 60" keyTimes="0;0.2545;0.4159;0.4977;0.5227;1"
+              calcMode="spline" keySplines={`0 0 1 1;${SPL};${SPL};${SPL};0 0 1 1`} />
+          </g>
+        </mask>
+      </defs>
+      <g className="loader__anim" mask={`url(#${mask})`}>
+        <circle cx="60" cy="60" r="43.5" fill="none" stroke="currentColor" strokeWidth="33" pathLength={1}
+          strokeDasharray="1 1" strokeDashoffset="1" transform="rotate(-90 60 60)">
+          <animate attributeName="stroke-dashoffset" dur={DUR} repeatCount="indefinite" values="1;0;0" keyTimes="0;0.2364;1"
+            calcMode="spline" keySplines={`${SPL};0 0 1 1`} />
+        </circle>
+        <animate attributeName="opacity" dur={DUR} repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.5227;0.6045;1" />
+      </g>
+      <path className="loader__still" fill="currentColor" fillRule="evenodd" d={SYMBOL_PATH} opacity="0">
+        <animate attributeName="opacity" dur={DUR} repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.5227;0.6045;0.8864;1" />
+      </path>
     </svg>
   )
 }

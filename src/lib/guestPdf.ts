@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises"
 import path from "node:path"
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib"
 import fontkit from "@pdf-lib/fontkit"
-import { LOCKUP_H, LOCKUP_SYMBOL, LOCKUP_WORDMARK } from "./pdf-brand"
+import { LOCKUP_H, LOCKUP_SYMBOL, LOCKUP_SYMBOL_SCALE, LOCKUP_SYMBOL_X, LOCKUP_TOP, LOCKUP_WORDMARK } from "./pdf-brand"
 
 export type Guest = { name: string; ticketType: string; code: string; checkedInAt: string | null; order: string; phone?: string; email?: string | null; answers?: Record<string, string> }
 export type GuestListInput = {
@@ -31,8 +31,9 @@ const fontDir = path.join(process.cwd(), "src/lib/pdf-fonts")
 // Draw the Ganor lockup with its top-left corner at (x, top), `height` points tall.
 function lockup(page: PDFPage, x: number, top: number, height: number, color = INDIGO) {
   const s = height / LOCKUP_H
-  page.drawSvgPath(LOCKUP_SYMBOL, { x, y: top - 13.2 * s, scale: 5.5 * s, color })
-  page.drawSvgPath(LOCKUP_WORDMARK, { x: x + 825 * s, y: top - LOCKUP_H * s, scale: s, color })
+  // drawSvgPath puts the path's (0,0) at (x, y) with SVG y pointing down
+  page.drawSvgPath(LOCKUP_SYMBOL, { x, y: top, scale: LOCKUP_SYMBOL_SCALE * s, color })
+  page.drawSvgPath(LOCKUP_WORDMARK, { x: x + LOCKUP_SYMBOL_X * s, y: top - LOCKUP_TOP * s, scale: s, color })
 }
 
 function fit(text: string, font: PDFFont, size: number, max: number) {
@@ -50,7 +51,7 @@ export async function buildGuestPdf(input: GuestListInput): Promise<Uint8Array> 
   const [reg, semi, display] = await Promise.all([
     readFile(path.join(fontDir, "Inter-Regular.ttf")),
     readFile(path.join(fontDir, "Inter-SemiBold.ttf")),
-    readFile(path.join(fontDir, "Bricolage-ExtraBold.ttf")),
+    readFile(path.join(fontDir, "GanorSora-ExtraBold.ttf")),
   ])
   const fReg = await doc.embedFont(reg, { subset: true })
   const fSemi = await doc.embedFont(semi, { subset: true })

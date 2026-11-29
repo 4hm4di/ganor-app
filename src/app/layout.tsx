@@ -14,10 +14,14 @@ const inter = localFont({
   display: "swap",
 })
 
-const bricolage = localFont({
-  src: "./fonts/bricolage-grotesque-latin.woff2",
-  weight: "200 800",
-  variable: "--font-bricolage",
+// Ganor Sora: Sora (OFL 1.1) with an added naira sign. Display only; Inter stays for text and Hausa.
+const ganorSora = localFont({
+  src: [
+    { path: "./fonts/ganor-sora-semibold.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/ganor-sora-bold.woff2", weight: "700", style: "normal" },
+    { path: "./fonts/ganor-sora-extrabold.woff2", weight: "800", style: "normal" },
+  ],
+  variable: "--font-ganor-sora",
   display: "swap",
 })
 
@@ -41,7 +45,7 @@ const THEME_SCRIPT = `(function(){try{var d=document.documentElement,m=matchMedi
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${bricolage.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${inter.variable} ${ganorSora.variable}`} suppressHydrationWarning>
       <head>
         {/* Motion styles apply only once JS runs, so content never stays hidden without it. */}
         <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js')" }} />
