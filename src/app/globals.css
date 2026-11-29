@@ -112,6 +112,7 @@ img { max-width: 100%; display: block; }
 .btn--sm { --h: 44px; padding-left: 18px; font-size: 14px; }
 .btn--sm.btn--plain { padding: 0 18px; }
 .btn--xs { --h: 36px; padding: 0 14px; font-size: 13px; gap: 8px; justify-content: center; }
+.btn--xs:has(.btn__arrow) { padding-right: 8px; } /* keep the arrow/loader centred in the circle, which sits 8 px from the edge */
 .btn--block { width: 100%; }
 .btn[disabled] { opacity: .6; cursor: progress; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
@@ -461,7 +462,12 @@ img { max-width: 100%; display: block; }
 /* ---------- Ganor loader ---------- */
 .loader { flex: none; color: currentColor; }
 .btn .loader { margin-right: 2px; }
-.btn__arrow .loader { width: 24px; height: 24px; }
+/* The loader sits inside the button's circle at half the circle's size, so it fits every button size
+   (36 px circle on normal buttons, 28 on small, 24 on the phone nav button, 20 on extra-small). */
+.btn__arrow .loader { width: 50%; height: 50%; margin: 0; }
+/* Without a circle, it matches the button text instead. */
+.btn > .loader { width: 1.15em; height: 1.15em; }
+.oauth__btn .loader { width: 20px; height: 20px; }
 .pageloader { min-height: 50vh; display: grid; place-content: center; justify-items: center; gap: 14px; color: var(--accent-text); }
 .pageloader span { font: 600 13px/18px var(--ganor-font-body); color: var(--ganor-muted); }
 .upload__busy { gap: 10px; align-content: center; color: var(--accent-text); }
