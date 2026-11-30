@@ -3,6 +3,7 @@ import { redirect } from "next/navigation"
 import { getUserId } from "@/lib/supabase/server"
 import { OverviewView, RANGES, type Stats } from "./OverviewView"
 import { setupSteps } from "./SetupChecklist"
+import { daysAgoIso } from "@/lib/ganor"
 
 export const metadata: Metadata = { title: "Overview" }
 
@@ -14,7 +15,7 @@ export default async function HostOverview({ searchParams }: { searchParams: Pro
   const { supabase, userId } = await getUserId()
   if (!userId) redirect("/login")
 
-  const [{ data: profile }, { data: statsRaw }, { data: events }, { data: suspension }, { data: payout }, { count: team }] = await Promise.all([
+  const [{ data: profile }, { data: statsRaw }, { data: events }, { data: suspension }, { data: payout }, { count: team }, { data: hqNotes }] = await Promise.all([
     supabase.from("profiles").select("display_name, logo_url, bio, contact_whatsapp, contact_phone, setup_hidden_at").eq("id", userId).single(),
     supabase.rpc("host_stats", { p_days: range }),
     supabase
@@ -25,6 +26,9 @@ export default async function HostOverview({ searchParams }: { searchParams: Pro
     supabase.rpc("my_suspension"),
     supabase.from("payout_accounts").select("status").eq("host_id", userId).maybeSingle(),
     supabase.from("host_staff").select("id", { count: "exact", head: true }).eq("host_id", userId),
+    // Events Ganor HQ cancelled in the last 30 days, with the reason HQ gave.
+    supabase.from("event_hq_notes").select("event_id, note, created_at, events(title)").eq("host_id", userId)
+      .gte("created_at", daysAgoIso(30)).order("created_at", { ascending: false }).limit(5),
   ])
   // The new-host to-do list, worked out from what the host has already done.
   const evs = events ?? []
@@ -42,5 +46,6 @@ export default async function HostOverview({ searchParams }: { searchParams: Pro
     firstLive: evs.find((e) => e.status === "published" && new Date(e.ends_at ?? e.starts_at) > new Date())?.id ?? evs.find((e) => e.status === "published")?.id ?? null,
   })
   const setup = { steps, hidden: !!profile?.setup_hidden_at, welcome: sp.welcome === "1" }
-  return <OverviewView range={range} first={profile?.display_name?.split(/\s+/)[0]} stats={statsRaw as Stats | null} events={events ?? []} suspended={suspension as { reason: string } | null} passwordUpdated={sp.password === "updated"} setup={setup} />
+  return <OverviewView range={range} first={profile?.display_name?.split(/\s+/)[0]} stats={statsRaw as Stats | null} events={events ?? []} suspended={suspension as { reason: string } | null} passwordUpdated={sp.password === "updated"} setup={setup}
+    hqNotes={(hqNotes ?? []).map((n) => ({ eventId: n.event_id, note: n.note, at: n.created_at, title: (n.events as unknown as { title: string } | null)?.title ?? "Your event" }))} />
 }

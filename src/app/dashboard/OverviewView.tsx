@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { HqCancelNotice } from "@/components/HqCancelNotice"
 import { Icon } from "@/components/Icon"
 import { PhasePill } from "@/components/PhasePill"
 import { Figure } from "@/components/widgets/Figure"
@@ -33,7 +34,8 @@ export type OverviewEvent = {
   ticket_types: { quantity: number; sold: number; on_sale: boolean; price_kobo: number }[]
 }
 
-export function OverviewView({ range, first, stats, events, suspended, passwordUpdated, setup }: {
+export function OverviewView({ range, first, stats, events, suspended, passwordUpdated, setup, hqNotes = [] }: {
+  hqNotes?: { eventId: string; title: string; note: string; at: string }[]
   range: number; first?: string; stats: Stats | null; events: OverviewEvent[]; suspended: { reason: string } | null; passwordUpdated: boolean
   setup?: { steps: SetupStep[]; hidden: boolean; welcome: boolean }
 }) {
@@ -105,6 +107,7 @@ export function OverviewView({ range, first, stats, events, suspended, passwordU
         </nav>
       </div>
 
+      {hqNotes.map((n) => <HqCancelNotice key={n.eventId} note={n.note} at={n.at} title={n.title} href={`/dashboard/events/${n.eventId}`} />)}
       {suspended && (
         <div className="alert alert--error" role="alert"><Icon name="warning" /><span>Your host account is suspended, so your events are hidden and you can&rsquo;t publish. Reason: {suspended.reason}. Contact support@ganor.ng to resolve this.</span></div>
       )}

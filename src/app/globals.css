@@ -1825,3 +1825,15 @@ form[data-busy="confirm"] .field, form[data-busy="confirm"] .checkrow { opacity:
 .types__why > span { flex: 1 1 200px; }
 .types__why > .btn { margin-left: auto; }
 .types__why b { display: inline; font: inherit; font-weight: 600; }
+
+/* Ganor HQ cancelled an event: the reason, as the host sees it. */
+.hqnote > span { display: grid; gap: 4px; }
+.hqnote__when { font-weight: 500; opacity: .8; }
+.hqnote__note { font-style: normal; padding: 8px 10px; border-radius: 10px; background: rgb(255 255 255 / .55); color: var(--text); white-space: pre-line; overflow-wrap: anywhere; }
+.theme-dark .hqnote__note { background: rgb(0 0 0 / .2); }
+.hqnote__help { opacity: .85; }
+.hqnote { margin-bottom: 14px; }
+.arow__note { display: inline-flex; align-items: flex-start; gap: 6px; color: var(--ganor-danger); }
+.arow__note .i { flex: none; margin-top: 1px; }
+.hqcancel { min-width: min(320px, 100%); }
+.hqcancel textarea { min-height: 76px; }

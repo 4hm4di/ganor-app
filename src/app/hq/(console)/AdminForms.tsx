@@ -49,3 +49,22 @@ export function StaffRoleForm() {
     </form>
   )
 }
+
+// Cancelling a host's event needs a reason. The host sees it on their dashboard and event page.
+export function CancelEventForm({ eventId, title, action }: { eventId: string; title: string; action: (fd: FormData) => void | Promise<void> }) {
+  const [open, setOpen] = useState(false)
+  if (!open) return <button type="button" className="btn btn--danger btn--xs btn--plain" onClick={() => setOpen(true)}>Cancel event…</button>
+  return (
+    <form action={action} className="stack hqcancel" style={{ gap: 8 }}>
+      <input type="hidden" name="event_id" value={eventId} />
+      <input type="hidden" name="status" value="cancelled" />
+      <label className="field"><span className="field__label">Why is &ldquo;{title}&rdquo; being cancelled? (shown to the host)</span>
+        <textarea name="note" required minLength={5} maxLength={500} rows={3} autoFocus autoComplete="off" placeholder="The venue couldn't be confirmed with the organiser…" />
+      </label>
+      <div className="actions" style={{ gap: 6 }}>
+        <SubmitButton size="xs" variant="danger" arrow={false} pendingText="Cancelling…">Cancel event</SubmitButton>
+        <button type="button" className="btn btn--ghost btn--xs btn--plain" onClick={() => setOpen(false)}>Keep event</button>
+      </div>
+    </form>
+  )
+}

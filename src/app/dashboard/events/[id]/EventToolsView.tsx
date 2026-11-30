@@ -10,6 +10,7 @@ import { TicketRow } from "../../TicketRow"
 import { FeeSeg } from "../../FeeSeg"
 import { deleteDraft, saveEventBanner, setEventStatus, upgradePlan } from "../../actions"
 import { PublishDialog } from "@/components/PublishDialog"
+import { HqCancelNotice } from "@/components/HqCancelNotice"
 import { VISIBILITY, type Visibility } from "@/lib/visibility"
 import { SubmitButton } from "@/components/SubmitButton"
 import { ConfirmButton } from "@/components/ConfirmButton"
@@ -46,7 +47,7 @@ export type ToolsGuest = { name: string; ticket: string; in: boolean }
 const dayLabel = (d: string) => formatDate(`${d}T12:00:00Z`, { day: "numeric", month: "short" })
 const hourLabel = (h: number) => `${((h + 11) % 12) + 1}${h < 12 ? "am" : "pm"}`
 
-export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanHours, daysLeft, hasContact, team = [], sales }: { sales?: SalesState; team?: { display_name: string; active: boolean }[]; hasContact: boolean; ev: ToolsEvent; userId: string; publicUrl: string; sp: { created?: string; published?: string; error?: string; upgraded?: string }; guests: ToolsGuest[]; daily: { day: string; count: number }[]; scanHours: { hour: number; count: number }[]; daysLeft: number }) {
+export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanHours, daysLeft, hasContact, team = [], sales, hqNote }: { hqNote?: { note: string; created_at: string } | null; sales?: SalesState; team?: { display_name: string; active: boolean }[]; hasContact: boolean; ev: ToolsEvent; userId: string; publicUrl: string; sp: { created?: string; published?: string; error?: string; upgraded?: string }; guests: ToolsGuest[]; daily: { day: string; count: number }[]; scanHours: { hour: number; count: number }[]; daysLeft: number }) {
   const hasFree = ev.ticket_types.some((t) => t.price_kobo === 0)
   const publicPath = `/e/${ev.slug}`
   const tickets = ev.ticket_types ?? []
@@ -94,6 +95,7 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanH
         </div>
       </div>
 
+      {hqNote && <HqCancelNotice note={hqNote.note} at={hqNote.created_at} />}
       {sp.created && <div className="alert alert--ok" role="status" style={{ marginBottom: 14 }}><Icon name="check-circle" /><span>{sp.created === "rsvp" ? "Free event created as a draft. Choose your RSVP questions below, add a banner, then publish." : "Event created as a draft. Add a banner and your ticket types, then publish."}</span></div>}
       {sp.upgraded && <div className="alert alert--ok" role="status" style={{ marginBottom: 14 }}><Icon name="check-circle" /><span>Plan chosen. Pay with the reference in the Plan card; the new guest limit starts as soon as Ganor confirms it.</span></div>}
       {sp.published && <div className="alert alert--ok" role="status" style={{ marginBottom: 14 }}><Icon name="check-circle" /><span>Your event is live. Share the link below.</span></div>}

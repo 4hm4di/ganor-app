@@ -123,3 +123,8 @@ export function eventPhase(
 }
 
 export const RATINGS_ENABLED = false // Guest ratings are built but set aside for now.
+
+// ISO timestamp for n days before now (for "in the last n days" queries).
+export function daysAgoIso(n: number) {
+  return new Date(Date.now() - n * 86400000).toISOString()
+}

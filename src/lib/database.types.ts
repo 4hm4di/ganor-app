@@ -212,6 +212,14 @@ export type Database = {
         Update: never
         Relationships: []
       }
+      event_hq_notes: {
+        Row: { event_id: string; host_id: string; action: string; note: string; created_at: string }
+        Insert: never
+        Update: never
+        Relationships: [
+          { foreignKeyName: "event_hq_notes_event_id_fkey"; columns: ["event_id"]; isOneToOne: true; referencedRelation: "events"; referencedColumns: ["id"] },
+        ]
+      }
       host_staff_events: {
         Row: { event_id: string; staff_id: string }
         Insert: never

@@ -5,6 +5,7 @@ import { Icon } from "@/components/Icon"
 import { eventPhase, formatDate, formatTime } from "@/lib/ganor"
 import { PhasePill } from "@/components/PhasePill"
 import { setEventStatus } from "../actions"
+import { CancelEventForm } from "../AdminForms"
 
 export const metadata: Metadata = { title: { absolute: "Ganor" }, robots: { index: false } }
 
@@ -22,7 +23,7 @@ export default async function AdminEvents({ searchParams }: { searchParams: Prom
   const { supabase, me } = await requireHqPage("events")
   let query = supabase
     .from("events")
-    .select("id, title, slug, city, starts_at, ends_at, status, created_at, profiles(display_name), ticket_types(quantity, sold, on_sale)")
+    .select("id, title, slug, city, starts_at, ends_at, status, created_at, profiles(display_name), ticket_types(quantity, sold, on_sale), event_hq_notes(note, created_at)")
     .order("starts_at", { ascending: false })
     .limit(500)
   if (q.trim()) query = query.ilike("title", `%${q.trim()}%`)
@@ -52,13 +53,16 @@ export default async function AdminEvents({ searchParams }: { searchParams: Prom
                 <b>{e.title} <PhasePill phase={e.phase} /></b>
                 <small>{formatDate(e.starts_at)} · {formatTime(e.starts_at)} · {e.city} · by {(e.profiles as unknown as { display_name: string } | null)?.display_name}</small>
                 <small>{sold.toLocaleString("en-NG")} of {total.toLocaleString("en-NG")} tickets sold · <Link href={`/e/${e.slug}`}>public page</Link></small>
+                {e.status === "cancelled" && e.event_hq_notes && <small className="arow__note"><Icon name="warning" size={14} />Cancelled by HQ: {(e.event_hq_notes as unknown as { note: string }).note}</small>}
               </div>
-              {me?.can.moderate && <form action={setEventStatus} className="arow__side actions" style={{ gap: 6 }}>
-                <input type="hidden" name="event_id" value={e.id} />
-                {e.status === "published" && <button className="btn btn--ghost btn--xs btn--plain" name="status" value="draft">Unpublish</button>}
-                {e.status !== "cancelled" && <button className="btn btn--danger btn--xs btn--plain" name="status" value="cancelled">Cancel event</button>}
-                {e.status !== "published" && <button className="btn btn--ghost btn--xs btn--plain" name="status" value="published">Publish</button>}
-              </form>}
+              {me?.can.moderate && <div className="arow__side stack" style={{ gap: 6 }}>
+                <form action={setEventStatus} className="actions" style={{ gap: 6 }}>
+                  <input type="hidden" name="event_id" value={e.id} />
+                  {e.status === "published" && <button className="btn btn--ghost btn--xs btn--plain" name="status" value="draft">Unpublish</button>}
+                  {e.status !== "published" && <button className="btn btn--ghost btn--xs btn--plain" name="status" value="published">Publish</button>}
+                </form>
+                {e.status !== "cancelled" && <CancelEventForm eventId={e.id} title={e.title} action={setEventStatus} />}
+              </div>}
             </article>
           )
         })}

@@ -24,8 +24,11 @@ export async function setSuspension(_prev: AdminState, fd: FormData): Promise<Ad
 export async function setEventStatus(fd: FormData) {
   const supabase = await db()
   if (!supabase) return
-  const { error } = await supabase.rpc("admin_set_event_status", { p_event: String(fd.get("event_id")), p_status: String(fd.get("status")), p_note: String(fd.get("note") ?? "") || undefined })
-  await flash(error ? "error" : "ok", error ? dbMessage(error, "We couldn't change that event.") : `Event ${String(fd.get("status")) === "published" ? "published" : String(fd.get("status")) === "cancelled" ? "cancelled" : "moved to draft"}.`)
+  const status = String(fd.get("status"))
+  const note = String(fd.get("note") ?? "").trim()
+  if (status === "cancelled" && note.length < 5) { await flash("error", "Write a note for the host saying why the event is cancelled."); return }
+  const { error } = await supabase.rpc("admin_set_event_status", { p_event: String(fd.get("event_id")), p_status: status, p_note: note || undefined })
+  await flash(error ? "error" : "ok", error ? dbMessage(error, "We couldn't change that event.") : status === "published" ? "Event published." : status === "cancelled" ? "Event cancelled. The host sees your note on their dashboard." : "Event moved to draft.")
   revalidatePath("/hq", "layout")
 }
 
