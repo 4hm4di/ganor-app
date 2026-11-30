@@ -27,9 +27,10 @@ export const roleIcon = (r: string) => HQ_ROLES.find((x) => x.value === r)?.icon
 export const ASSIGNABLE_ROLES = HQ_ROLES.filter((r) => r.value !== "owner")
 
 // Which HQ pages each role sees. Everything else is hidden from the menu and returns 404.
-export type HqPage = "overview" | "watch" | "hosts" | "events" | "payouts" | "ratings" | "staff"
+export type HqPage = "overview" | "activity" | "watch" | "hosts" | "events" | "payouts" | "ratings" | "staff"
 export const HQ_PAGES: { key: HqPage; href: string; label: string; icon: string; roles: HqRole[] }[] = [
   { key: "overview", href: "/hq", label: "Overview", icon: "home", roles: ["owner", "operations", "finance", "viewer"] },
+  { key: "activity", href: "/hq/activity", label: "Activity", icon: "bell", roles: ["owner", "operations", "finance", "support", "viewer"] },
   { key: "watch", href: "/hq/watch", label: "Watchlist", icon: "warning", roles: ["owner", "operations"] },
   { key: "hosts", href: "/hq/hosts", label: "Hosts", icon: "users", roles: ["owner", "operations", "support", "viewer"] },
   { key: "events", href: "/hq/events", label: "Events", icon: "calendar", roles: ["owner", "operations", "support", "viewer"] },

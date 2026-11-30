@@ -9,6 +9,7 @@ export function AdminTabs({ can }: { can: HqMe["can"] }) {
   const path = usePathname()
   const tabs = [
     { href: "/hq", label: "Overview" },
+    { href: "/hq/activity", label: "Activity" },
     { href: "/hq/watch", label: "Watchlist" },
     { href: "/hq/hosts", label: "Hosts" },
     { href: "/hq/events", label: "Events" },
