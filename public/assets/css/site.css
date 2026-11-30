@@ -197,7 +197,7 @@ button, .btn, .chip, .nav__links a, .cat, .role span { -webkit-user-select: none
 }
 .hero__pattern {
   position: absolute; inset: 0;
-  background: url(../img/pattern-indigo.svg) 0 0 / 384px 384px repeat;
+  background: url(../img/pattern-lanes.svg) 0 0 / 384px 384px repeat;
   -webkit-mask-image: linear-gradient(100deg, transparent 38%, #000 82%);
   mask-image: linear-gradient(100deg, transparent 38%, #000 82%);
   opacity: .9;
@@ -615,7 +615,7 @@ button, .btn, .chip, .nav__links a, .cat, .role span { -webkit-user-select: none
 
 .payout { display: grid; gap: 14px; }
 .bank { position: relative; padding: 18px; border-radius: 16px; background: var(--ganor-indigo); color: #fff; overflow: hidden; display: grid; gap: 2px; }
-.bank::after { content: ""; position: absolute; inset: 0 0 0 55%; background: url(../img/pattern-indigo.svg) 0 0 / 192px 192px; -webkit-mask-image: linear-gradient(90deg, transparent, #000); mask-image: linear-gradient(90deg, transparent, #000); }
+.bank::after { content: ""; position: absolute; inset: 0 0 0 55%; background: url(../img/pattern-lanes.svg) 0 0 / 192px 192px; -webkit-mask-image: linear-gradient(90deg, transparent, #000); mask-image: linear-gradient(90deg, transparent, #000); }
 .bank__chip { position: relative; z-index: 1; display: block; width: 32px; height: 32px; margin-bottom: 18px; color: #fff; }
 .bank__chip svg { width: 100%; height: 100%; }
 .bank__label, .bank__acct { position: relative; z-index: 1; font: 500 12px/16px var(--ganor-font-body); color: var(--ganor-lavender); }
@@ -691,7 +691,7 @@ button, .btn, .chip, .nav__links a, .cat, .role span { -webkit-user-select: none
 
 /* ---------- Join ---------- */
 .join { position: relative; overflow: hidden; background: var(--ganor-indigo); color: #fff; padding-block: clamp(80px, 10vw, 128px) calc(clamp(80px, 10vw, 128px)); }
-.join__pattern { position: absolute; inset: 0; background: url(../img/pattern-indigo.svg) 0 0 / 384px 384px; -webkit-mask-image: linear-gradient(260deg, #000 0%, transparent 55%); mask-image: linear-gradient(260deg, #000 0%, transparent 55%); }
+.join__pattern { position: absolute; inset: 0; background: url(../img/pattern-lanes.svg) 0 0 / 384px 384px; -webkit-mask-image: linear-gradient(260deg, #000 0%, transparent 55%); mask-image: linear-gradient(260deg, #000 0%, transparent 55%); }
 .join__inner { position: relative; display: grid; gap: 48px; align-items: center; }
 @media (min-width: 1000px) { .join__inner { grid-template-columns: 1fr minmax(380px, 460px); gap: 80px; } }
 .join__copy { display: grid; gap: 22px; justify-items: start; }
@@ -1419,7 +1419,7 @@ select option { background-color: #fff; color: var(--ganor-ink); }
 
 /* ---------- Pricing: an indigo band with the Ganor symbol pattern, the calculator sitting on it ---------- */
 .pricing { position: relative; isolation: isolate; overflow: hidden; background: var(--ganor-indigo); color: #fff; }
-.pricing__pattern { position: absolute; inset: 0; z-index: -1; background: url(../img/pattern-indigo.svg) 0 0 / 384px 384px; -webkit-mask-image: radial-gradient(120% 90% at 100% 0%, #000 0%, transparent 60%); mask-image: radial-gradient(120% 90% at 100% 0%, #000 0%, transparent 60%); }
+.pricing__pattern { position: absolute; inset: 0; z-index: -1; background: url(../img/pattern-lanes.svg) 0 0 / 384px 384px; -webkit-mask-image: radial-gradient(120% 90% at 100% 0%, #000 0%, transparent 60%); mask-image: radial-gradient(120% 90% at 100% 0%, #000 0%, transparent 60%); }
 .pricing__glow { position: absolute; z-index: -1; left: 50%; bottom: -30%; width: min(1100px, 120vw); aspect-ratio: 2 / 1; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 178, 30, .16), rgba(255, 178, 30, 0)); pointer-events: none; }
 .pricing__inner { position: relative; }
 .pricing .h2 { color: #fff; }
