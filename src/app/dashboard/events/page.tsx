@@ -107,9 +107,6 @@ export default async function MyEvents({ searchParams }: { searchParams: Promise
           <h1 style={{ marginTop: 10 }}>Your events</h1>
           <p className="muted">Everything you&rsquo;ve hosted. Search, filter by date or city, and open an event to manage it.</p>
         </div>
-        {all.length > 0 && (
-          <Link href="/dashboard/events/new" className="btn btn--primary btn--sm"><span>New event</span><span className="btn__arrow" aria-hidden="true"><Icon name="add-circle" /></span></Link>
-        )}
       </div>
 
       {!all.length ? (

@@ -1,6 +1,8 @@
+export type Bank = { code: string; name: string }
+
 // Nigerian banks with the codes Paystack uses for settlement (GET /bank?country=nigeria).
-// Swap this for the live list once the Paystack key is connected; HQ finance checks every account anyway.
-export const NG_BANKS: { code: string; name: string }[] = [
+// The fallback list: once PAYSTACK_SECRET_KEY is set, src/lib/paystack.ts loads Paystack's full list instead.
+export const NG_BANKS: Bank[] = [
   { code: "044", name: "Access Bank" },
   { code: "063", name: "Access Bank (Diamond)" },
   { code: "035A", name: "ALAT by Wema" },
@@ -41,4 +43,6 @@ export const NG_BANKS: { code: string; name: string }[] = [
   { code: "057", name: "Zenith Bank" },
 ]
 export const bankName = (code: string) => NG_BANKS.find((b) => b.code === code)?.name ?? null
+// Shown first in the bank picker: where most hosts in Nigeria bank. Codes match Paystack's.
+export const POPULAR_BANKS = ["999992", "50515", "999991", "50211", "058", "044", "057", "011", "033", "070", "214", "232", "035", "032", "221", "076", "301"]
 export const maskAccount = (n: string) => (n.length === 10 ? `•••• ${n.slice(-4)}` : n)

@@ -994,11 +994,29 @@ html.is-locked { overflow: hidden; }
 .payout__row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .payout__bank { font: 600 14px/20px var(--ganor-font-body); }
 .payout__num { font: 800 22px/28px var(--ganor-font-display); letter-spacing: .04em; font-variant-numeric: tabular-nums; }
-.choice { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; border-radius: 14px; background: var(--ganor-sand); }
-.choice__o { position: relative; display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 10px; border-radius: 10px; font: 600 14px/18px var(--ganor-font-body); color: var(--ganor-muted); cursor: pointer; text-align: center; transition: background-color 150ms ease, color 150ms ease; }
-.choice__o input { position: absolute; opacity: 0; pointer-events: none; }
-.choice__o.is-on { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgb(21 19 42 / .08), 0 0 0 1px var(--ganor-line); }
-.choice__o:has(input:focus-visible) { outline: 2px solid var(--ganor-indigo); outline-offset: 2px; }
+/* Segmented switch: two options side by side, the chosen one filled. Used for account type and event visibility. */
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--ganor-sand); }
+.seg__o { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; font: 600 14px/18px var(--ganor-font-body); color: var(--ganor-muted); cursor: pointer; text-align: center; -webkit-tap-highlight-color: transparent; transition: background-color 160ms ease, color 160ms ease, transform 120ms ease-out; }
+.seg__o input { position: absolute; opacity: 0; pointer-events: none; }
+.seg__o .i { flex: none; }
+.seg__o.is-on { background: var(--ganor-indigo); color: #fff; box-shadow: 0 1px 2px rgb(21 19 42 / .12); cursor: default; }
+.seg__o:not(.is-on):active { transform: scale(.97); }
+@media (hover: hover) { .seg__o:not(.is-on):hover { color: var(--text); background: rgb(21 19 42 / .04); } }
+.seg__o:focus-visible, .seg__o:has(input:focus-visible) { outline: 2px solid var(--ganor-indigo); outline-offset: 2px; }
+.seg__o:disabled { cursor: progress; }
+.theme-dark .seg__o.is-on { background: var(--accent-text); color: #15132A; }
+fieldset.field { border: 0; margin: 0; padding: 0; min-width: 0; }
+fieldset.field > legend { padding: 0; margin-bottom: 6px; }
+
+/* Account name, filled in from the bank. */
+.acctname { display: flex; align-items: center; gap: 10px; margin: 0; min-height: 52px; padding: 12px 14px; border-radius: 14px; background: var(--ganor-sand); font: 400 14px/20px var(--ganor-font-body); color: var(--ganor-muted); }
+.acctname .loader, .acctname .i { flex: none; }
+.acctname--ok { background: #E8F4EC; color: #145A33; }
+.acctname--ok b { display: block; font: 700 16px/22px var(--ganor-font-body); color: var(--text); overflow-wrap: anywhere; }
+.acctname--ok small { display: block; font: 500 12px/16px var(--ganor-font-body); }
+.acctname--bad { background: #FBEAEA; color: #8E1C21; font-weight: 500; }
+.theme-dark .acctname--ok { background: rgba(46, 160, 95, .14); color: #CDEFD9; }
+.theme-dark .acctname--bad { background: rgba(224, 72, 78, .14); color: #F8D2D4; }
 
 /* ─── HQ team ─── */
 .txt-bad { color: var(--ganor-danger); } .txt-ok { color: var(--ganor-success); }
@@ -1449,7 +1467,8 @@ html { scroll-padding-top: calc(76px + env(safe-area-inset-top)); }
 .vis__o.is-on .vis__ic { background: var(--ganor-indigo); color: #fff; }
 .theme-dark .vis__o.is-on { box-shadow: inset 0 0 0 2px var(--accent-text); }
 .theme-dark .vis__o.is-on .vis__ic { background: var(--accent-text); color: #15132A; }
-.visnow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 12px; margin-bottom: 12px; border-radius: 12px; background: var(--ganor-sand); }
+.visnow { display: grid; gap: 10px; padding: 12px; margin-bottom: 12px; border-radius: 14px; background: var(--ganor-sand); }
+.visnow__seg { background: var(--surface); box-shadow: inset 0 0 0 1px var(--ganor-line); }
 .visnow__now { display: inline-flex; align-items: center; gap: 8px; font: 400 13px/18px var(--ganor-font-body); color: var(--ganor-muted); }
 .visnow__now b { color: var(--text); font-weight: 600; }
 .visnow__now .i { color: var(--ganor-indigo); flex: none; }

@@ -248,7 +248,7 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanH
 
         <article className="card card--share" id="share" data-reveal>
           <header className="card__head"><h2 className="card__title"><Icon name="share" />Share</h2><span className="card__tag">{live ? "Live" : "After publish"}</span></header>
-          {live && <VisibilitySwitch eventId={ev.id} value={(ev.visibility as Visibility) ?? "public"} action={setEventVisibility} />}
+          {!over && <VisibilitySwitch eventId={ev.id} value={(ev.visibility as Visibility) ?? "public"} action={setEventVisibility} live={live} />}
           {live ? (
             <ShareButtons url={publicUrl} title={ev.title} text={`${ev.title} · ${when} · ${ev.venue_name}, ${ev.city}. Get your ticket on Ganor:`} />
           ) : (

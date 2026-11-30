@@ -283,6 +283,7 @@ export type Database = {
       }
       admin_suppress_phone: { Args: { p_phone: string; p_scope?: string }; Returns: number }
       is_staff: { Args: Record<string, never>; Returns: boolean }
+      payout_lookup_ok: { Args: Record<string, never>; Returns: boolean }
       host_create_staff: { Args: { p_username: string; p_display_name: string; p_password: string; p_event_ids?: string[] }; Returns: string }
       host_update_staff: { Args: { p_staff: string; p_display_name: string; p_active: boolean; p_event_ids: string[] }; Returns: undefined }
       host_set_staff_password: { Args: { p_staff: string; p_password: string }; Returns: undefined }

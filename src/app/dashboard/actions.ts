@@ -153,8 +153,11 @@ export async function setEventVisibility(fd: FormData) {
   const id = str(fd, "id")
   const vis = str(fd, "visibility")
   if (vis !== "public" && vis !== "private") return
-  const { data, error } = await supabase.from("events").update({ visibility: vis }).eq("id", id).select("slug").single()
-  await flash(error || !data ? "error" : "ok", error || !data ? dbMessage(error, "We couldn't change who can find this event. Try again.") : vis === "private" ? "Event is now private. It's off Find events; your link still works." : "Event is now public and listed on Find events.")
+  const { data, error } = await supabase.from("events").update({ visibility: vis }).eq("id", id).select("slug, status").single()
+  const draft = data?.status === "draft"
+  await flash(error || !data ? "error" : "ok", error || !data ? dbMessage(error, "We couldn't change who can find this event. Try again.")
+    : draft ? (vis === "private" ? "Set to private. When you publish, only people with the link can open it." : "Set to public. When you publish, it's listed on Find events.")
+    : vis === "private" ? "Event is now private. It's off Find events; your link still works." : "Event is now public and listed on Find events.")
   revalidatePath("/dashboard", "layout")
   revalidatePath("/events")
   if (data) revalidatePath(`/e/${data.slug}`)
@@ -386,9 +389,32 @@ export async function changeEmail(_prev: FormState, fd: FormData): Promise<FormS
   return report({ status: "ok", message: `Check ${email} for a confirmation link. Your sign-in email changes once you click it. If asked, confirm from your current inbox too.`, fields: { email } })
 }
 
+// Bank name enquiry for the payout form: once a host enters a NUBAN and picks a bank, Paystack asks
+// the bank whose name is on the account. Limited per host (public.payout_lookup_ok) so it can't be
+// used to look up strangers' accounts in bulk.
+export type LookupResult = { status: "found"; name: string } | { status: "notfound"; bank: string } | { status: "unavailable" } | { status: "limited" }
+
+async function lookupName(supabase: Awaited<ReturnType<typeof getUserId>>["supabase"], bankCode: string, accountNumber: string): Promise<LookupResult> {
+  const { canResolve, resolveAccount, findBank } = await import("@/lib/paystack")
+  if (!canResolve()) return { status: "unavailable" }
+  const bank = await findBank(bankCode)
+  if (!bank || !/^\d{10}$/.test(accountNumber)) return { status: "unavailable" }
+  const { data: ok, error } = await supabase.rpc("payout_lookup_ok")
+  if (error) return { status: "unavailable" }
+  if (!ok) return { status: "limited" }
+  const r = await resolveAccount(bankCode, accountNumber)
+  return r.status === "notfound" ? { status: "notfound", bank: bank.name } : r
+}
+
+export async function lookupPayoutAccount(bankCode: string, accountNumber: string): Promise<LookupResult> {
+  const { supabase, userId } = await getUserId()
+  if (!userId) return { status: "unavailable" }
+  return lookupName(supabase, String(bankCode ?? "").trim(), String(accountNumber ?? "").replace(/\s+/g, ""))
+}
+
 // Payout account: the details Paystack needs to pay a host (settlement bank, NUBAN, account name).
 export async function savePayout(_prev: FormState, fd: FormData): Promise<FormState> {
-  const { bankName } = await import("@/lib/banks")
+  const { findBank } = await import("@/lib/paystack")
   const fields = {
     account_type: str(fd, "account_type") === "business" ? "business" : "individual",
     business_name: str(fd, "business_name"),
@@ -399,22 +425,37 @@ export async function savePayout(_prev: FormState, fd: FormData): Promise<FormSt
     settlement_phone: str(fd, "settlement_phone"),
   }
   const fail = (message: string) => report({ status: "error" as const, message, fields })
-  const bank = bankName(fields.bank_code)
-  if (fields.business_name.length < 2) return fail(fields.account_type === "business" ? "Enter the registered business name." : "Enter the name payouts should be made out to.")
-  if (!bank) return fail("Pick your bank.")
   if (!/^\d{10}$/.test(fields.account_number)) return fail("Account number is the 10-digit NUBAN on your bank app or statement.")
-  if (fields.account_name.length < 2) return fail("Enter the account name exactly as your bank shows it.")
+  const bank = await findBank(fields.bank_code)
+  if (!bank) return fail("Pick your bank.")
+  if (fields.business_name.length < 2) return fail(fields.account_type === "business" ? "Enter the registered business name." : "Enter the name payouts should be made out to.")
   if (fields.settlement_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.settlement_email)) return fail("Check the payout email address.")
   if (!fd.get("confirm")) return fail("Tick the box to confirm the account is yours or your business's.")
   const { supabase, userId } = await getUserId()
   if (!userId) return fail("Sign in again.")
-  const { error } = await supabase.from("payout_accounts").upsert({
-    host_id: userId, ...fields, bank_name: bank,
+
+  // The bank's own name for the account wins over anything typed. If the lookup can't run right now,
+  // the typed name is kept and Ganor's finance team confirms it before paid tickets go on sale.
+  const named = await lookupName(supabase, fields.bank_code, fields.account_number)
+  if (named.status === "notfound") return fail(`${bank.name} has no account with that number. Check the number and the bank.`)
+  if (named.status === "found") fields.account_name = named.name
+  if (fields.account_name.length < 2) return fail("Enter the account name exactly as your bank shows it.")
+
+  // Insert the first time, update after. (An upsert also rewrites host_id, which hosts can't update.)
+  const row = {
+    account_type: fields.account_type, business_name: fields.business_name, bank_code: bank.code, bank_name: bank.name,
+    account_number: fields.account_number, account_name: fields.account_name,
     settlement_email: fields.settlement_email || null, settlement_phone: fields.settlement_phone || null,
-  })
-  if (error) return fail("We couldn't save those details. Try again in a moment.")
+  }
+  const { data: existing, error: readErr } = await supabase.from("payout_accounts").select("host_id").eq("host_id", userId).maybeSingle()
+  if (readErr) return fail("We couldn't save those details. Try again later.")
+  const { error } = existing
+    ? await supabase.from("payout_accounts").update(row).eq("host_id", userId)
+    : await supabase.from("payout_accounts").insert({ host_id: userId, ...row })
+  if (error) return fail("We couldn't save those details. Try again later.")
   revalidatePath("/dashboard/profile")
-  return report({ status: "ok", message: "Saved. Ganor confirms the account name, then your share of each paid ticket settles straight to this account. You'll see the status here." })
+  revalidatePath("/dashboard", "layout")
+  return report({ status: "ok", message: named.status === "found" ? "Saved. Your bank confirmed the account name. Ganor sets up settlement, then your share of each paid ticket goes straight to this account." : "Saved. Ganor confirms the account name, then your share of each paid ticket settles straight to this account. You'll see the status here." })
 }
 
 // RSVP questions for free tickets. Kept short on purpose: guests answer on a phone at the door.
