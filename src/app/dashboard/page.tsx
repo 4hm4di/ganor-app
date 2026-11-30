@@ -4,6 +4,7 @@ import { getUserId } from "@/lib/supabase/server"
 import { OverviewView, RANGES, type Stats } from "./OverviewView"
 import { setupSteps } from "./SetupChecklist"
 import { daysAgoIso } from "@/lib/ganor"
+import type { HostHealthData } from "@/lib/host-alerts"
 
 export const metadata: Metadata = { title: "Overview" }
 
@@ -15,12 +16,12 @@ export default async function HostOverview({ searchParams }: { searchParams: Pro
   const { supabase, userId } = await getUserId()
   if (!userId) redirect("/login")
 
-  const [{ data: profile }, { data: statsRaw }, { data: events }, { data: suspension }, { data: payout }, { count: team }, { data: hqNotes }] = await Promise.all([
+  const [{ data: profile }, { data: statsRaw }, { data: events }, { data: suspension }, { data: payout }, { count: team }, { data: hqNotes }, { data: health }] = await Promise.all([
     supabase.from("profiles").select("display_name, logo_url, bio, contact_whatsapp, contact_phone, setup_hidden_at").eq("id", userId).single(),
     supabase.rpc("host_stats", { p_days: range }),
     supabase
       .from("events")
-      .select("id, title, slug, city, venue_name, starts_at, ends_at, status, cover_url, ticket_types(quantity, sold, on_sale, price_kobo)")
+      .select("id, title, slug, city, venue_name, starts_at, ends_at, status, cover_url, published_at, created_at, ticket_types(quantity, sold, on_sale, price_kobo)")
       .eq("host_id", userId)
       .order("starts_at", { ascending: true }),
     supabase.rpc("my_suspension"),
@@ -29,6 +30,7 @@ export default async function HostOverview({ searchParams }: { searchParams: Pro
     // Events Ganor HQ cancelled in the last 30 days, with the reason HQ gave.
     supabase.from("event_hq_notes").select("event_id, note, created_at, events(title)").eq("host_id", userId)
       .gte("created_at", daysAgoIso(30)).order("created_at", { ascending: false }).limit(5),
+    supabase.rpc("host_health", { p_days: range }),
   ])
   // The new-host to-do list, worked out from what the host has already done.
   const evs = events ?? []
@@ -46,6 +48,6 @@ export default async function HostOverview({ searchParams }: { searchParams: Pro
     firstLive: evs.find((e) => e.status === "published" && new Date(e.ends_at ?? e.starts_at) > new Date())?.id ?? evs.find((e) => e.status === "published")?.id ?? null,
   })
   const setup = { steps, hidden: !!profile?.setup_hidden_at, welcome: sp.welcome === "1" }
-  return <OverviewView range={range} first={profile?.display_name?.split(/\s+/)[0]} stats={statsRaw as Stats | null} events={events ?? []} suspended={suspension as { reason: string } | null} passwordUpdated={sp.password === "updated"} setup={setup}
+  return <OverviewView range={range} first={profile?.display_name?.split(/\s+/)[0]} stats={statsRaw as Stats | null} events={events ?? []} suspended={suspension as { reason: string } | null} passwordUpdated={sp.password === "updated"} setup={setup} health={health as unknown as HostHealthData | null} gateTeam={team ?? 0}
     hqNotes={(hqNotes ?? []).map((n) => ({ eventId: n.event_id, note: n.note, at: n.created_at, title: (n.events as unknown as { title: string } | null)?.title ?? "Your event" }))} />
 }

@@ -125,7 +125,7 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanH
           </details>
         </article>
 
-        <article className="card card--gate" data-reveal>
+        <article className="card card--gate" id="gate" data-reveal>
           <header className="card__head"><h2 className="card__title"><Icon name="qr-code" />Gate check-in</h2><span className={`card__tag${gateState === "open" ? " card__tag--ok" : ""}`}>{gateState === "open" ? "Open" : gateState === "draft" ? "After publish" : "Closed"}</span></header>
           {scanHours.length > 0 ? (
             <>
@@ -193,7 +193,7 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanH
           {hasFree ? <RsvpBuilder eventId={ev.id} initial={parseRsvpFields(ev.rsvp_fields)} max={questionLimit(ev.rsvp_plan)} /> : <p className="card__empty">Add a free ticket type (price ₦0) and guests can RSVP on your event page. You choose a few short questions here.</p>}
         </article>
 
-        <article className="card card--guests" data-reveal>
+        <article className="card card--guests" id="guests" data-reveal>
           <header className="card__head"><h2 className="card__title"><Icon name="users" />Guest list</h2><span className="card__tag">{sold} {sold === 1 ? "guest" : "guests"}</span></header>
           {guests.length > 0 ? (
             <ul className="guests">
