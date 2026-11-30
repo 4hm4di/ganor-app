@@ -4,12 +4,8 @@ import { useRef, useState } from "react"
 import { Icon } from "@/components/Icon"
 import { SubmitButton } from "@/components/SubmitButton"
 
-export type Visibility = "public" | "private"
-
-export const VISIBILITY = {
-  public: { icon: "globe", label: "Public", line: "Listed on Ganor Find events and in search, and shareable by link." },
-  private: { icon: "lock", label: "Private", line: "Not listed on Find events or in search. Only people you send the link to can open it." },
-} as const
+import { VISIBILITY, type Visibility } from "@/lib/visibility"
+export type { Visibility }
 
 function Options({ value, onChange }: { value: Visibility; onChange: (v: Visibility) => void }) {
   return (
