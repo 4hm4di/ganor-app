@@ -18,6 +18,7 @@ type Values = {
   ends_at: string
   description: string
   halal_friendly: boolean
+  visibility?: "public" | "private"
 }
 
 export function EventForm({ initial, mode, kind, plan }: { initial?: Values; mode: "create" | "edit"; kind?: "rsvp" | "paid"; plan?: string }) {
@@ -103,6 +104,21 @@ export function EventForm({ initial, mode, kind, plan }: { initial?: Values; mod
           <span className="small muted">Tick this if it applies, and say what&rsquo;s included in your event details. This is your description; Ganor doesn&rsquo;t certify events.</span>
         </span>
       </label>
+
+      {mode === "edit" && (
+        <fieldset className="field">
+          <legend className="field__label">Who can find it</legend>
+          <div className="seg">
+            {([["private", "lock", "Private"], ["public", "globe", "Public"]] as const).map(([k, icon, label]) => (
+              <label key={k} className="seg__o">
+                <input type="radio" name="visibility" value={k} defaultChecked={(state.fields?.visibility ?? initial?.visibility ?? "public") === k} />
+                <Icon name={icon} size={16} />{label}
+              </label>
+            ))}
+          </div>
+          <span className="field__hint">Public is listed on Find events and in search. Private is only for people you send the link to.</span>
+        </fieldset>
+      )}
 
       <div className="actions">
         <SubmitButton pendingText={mode === "create" ? "Creating…" : "Saving…"}>{mode === "create" ? (kind === "rsvp" ? "Create and set up RSVP" : "Create event") : "Save changes"}</SubmitButton>

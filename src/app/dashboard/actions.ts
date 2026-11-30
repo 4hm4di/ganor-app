@@ -106,11 +106,16 @@ export async function updateEvent(_prev: FormState, fd: FormData): Promise<FormS
   const id = str(fd, "id")
   const { fields, errors, row } = readEvent(fd)
   if (errors.length) return report({ status: "error", message: errors.join(" "), fields })
-  const { data, error } = await supabase.from("events").update(row).eq("id", id).select("slug").single()
-  if (error || !data) return report({ status: "error", message: "We couldn't save your changes. Try again.", fields })
-  revalidatePath(`/dashboard/events/${id}`)
+  // Who can find it: Private or Public, saved with the rest of the details.
+  const vis = str(fd, "visibility")
+  const patch = vis === "public" || vis === "private" ? { ...row, visibility: vis } : row
+  const { data, error } = await supabase.from("events").update(patch).eq("id", id).select("slug, status, visibility").single()
+  if (error || !data) return report({ status: "error", message: "We couldn't save your changes. Try again.", fields: { ...fields, visibility: vis } })
+  revalidatePath("/dashboard", "layout")
+  revalidatePath("/events")
   revalidatePath(`/e/${data.slug}`)
-  return report({ status: "ok", message: "Saved." })
+  const who = data.visibility === "private" ? "Private: only people with the link can open it." : "Public: listed on Find events."
+  return report({ status: "ok", message: `Saved. ${data.status === "draft" ? `When you publish, it's ${who.charAt(0).toLowerCase()}${who.slice(1)}` : who}` })
 }
 
 export async function setEventStatus(fd: FormData) {
@@ -146,22 +151,6 @@ export async function setEventStatus(fd: FormData) {
   revalidatePath(`/dashboard/events/${id}`)
   if (data) revalidatePath(`/e/${data.slug}`)
   redirect(`/dashboard/events/${id}${to === "published" ? "?published=1" : ""}`)
-}
-
-export async function setEventVisibility(fd: FormData) {
-  const { supabase } = await requireHost()
-  const id = str(fd, "id")
-  const vis = str(fd, "visibility")
-  if (vis !== "public" && vis !== "private") return
-  const { data, error } = await supabase.from("events").update({ visibility: vis }).eq("id", id).select("slug, status").single()
-  const draft = data?.status === "draft"
-  await flash(error || !data ? "error" : "ok", error || !data ? dbMessage(error, "We couldn't change who can find this event. Try again.")
-    : draft ? (vis === "private" ? "Set to private. When you publish, only people with the link can open it." : "Set to public. When you publish, it's listed on Find events.")
-    : vis === "private" ? "Event is now private. It's off Find events; your link still works." : "Event is now public and listed on Find events.")
-  revalidatePath("/dashboard", "layout")
-  revalidatePath("/events")
-  if (data) revalidatePath(`/e/${data.slug}`)
-  redirect(`/dashboard/events/${id}`)
 }
 
 export async function deleteDraft(fd: FormData) {

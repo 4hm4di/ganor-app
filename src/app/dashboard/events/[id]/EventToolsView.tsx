@@ -8,8 +8,8 @@ import { EventForm } from "../../EventForm"
 import { TicketForm } from "../../TicketForm"
 import { TicketRow } from "../../TicketRow"
 import { FeeSeg } from "../../FeeSeg"
-import { deleteDraft, saveEventBanner, setEventStatus, setEventVisibility, upgradePlan } from "../../actions"
-import { PublishDialog, VisibilitySwitch, type Visibility } from "@/components/PublishDialog"
+import { deleteDraft, saveEventBanner, setEventStatus, upgradePlan } from "../../actions"
+import { PublishDialog, VISIBILITY, type Visibility } from "@/components/PublishDialog"
 import { SubmitButton } from "@/components/SubmitButton"
 import { ConfirmButton } from "@/components/ConfirmButton"
 import { ImageUpload } from "@/components/ImageUpload"
@@ -65,6 +65,7 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanH
   const phase = eventPhase(ev, tickets)
   const gateState = checkInState(ev)
   const over = phase === "ended" || phase === "cancelled"
+  const vis: Visibility = ev.visibility === "private" ? "private" : "public"
 
   return (
     <div className="wrap">
@@ -248,7 +249,14 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanH
 
         <article className="card card--share" id="share" data-reveal>
           <header className="card__head"><h2 className="card__title"><Icon name="share" />Share</h2><span className="card__tag">{live ? "Live" : "After publish"}</span></header>
-          {!over && <VisibilitySwitch eventId={ev.id} value={(ev.visibility as Visibility) ?? "public"} action={setEventVisibility} live={live} />}
+          {live && (
+            <p className="visnow">
+              <span className="visnow__now">
+                <Icon name={VISIBILITY[vis].icon} size={18} />
+                <span><b>{VISIBILITY[vis].label}</b> · {vis === "public" ? "listed on Find events" : "only people with the link"}. <a href="#details">Change in Event details</a></span>
+              </span>
+            </p>
+          )}
           {live ? (
             <ShareButtons url={publicUrl} title={ev.title} text={`${ev.title} · ${when} · ${ev.venue_name}, ${ev.city}. Get your ticket on Ganor:`} />
           ) : (
@@ -269,7 +277,7 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanH
           />
         </article>
 
-        <article className="card card--details" data-reveal>
+        <article className="card card--details" id="details" data-reveal>
           <header className="card__head"><h2 className="card__title"><Icon name="pen" />Event details</h2></header>
           <EventForm
             mode="edit"
@@ -284,6 +292,7 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanH
               ends_at: isoToLagosLocal(ev.ends_at),
               description: ev.description,
               halal_friendly: ev.halal_friendly,
+              visibility: vis,
             }}
           />
           {ev.status === "draft" && (

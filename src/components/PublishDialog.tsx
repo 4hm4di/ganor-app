@@ -1,7 +1,6 @@
 "use client"
 
 import { useRef, useState } from "react"
-import { useFormStatus } from "react-dom"
 import { Icon } from "@/components/Icon"
 import { SubmitButton } from "@/components/SubmitButton"
 
@@ -52,36 +51,5 @@ export function PublishDialog({ eventId, action, initial = "public" }: { eventId
         </form>
       </dialog>
     </>
-  )
-}
-
-// Who can find the event, as two buttons: Private and Public. Works on drafts too; the publish dialog starts from it.
-export function VisibilitySwitch({ eventId, value, action, live = true }: { eventId: string; value: Visibility; action: (fd: FormData) => void | Promise<void>; live?: boolean }) {
-  const [picked, setPicked] = useState<Visibility>(value)
-  const [was, setWas] = useState(value)
-  if (value !== was) { setWas(value); setPicked(value) }
-  return (
-    <form action={action} className="visnow">
-      <input type="hidden" name="id" value={eventId} />
-      <span className="visnow__now">
-        <Icon name={VISIBILITY[picked].icon} size={18} />
-        <span><b>{picked === "public" ? "Listed on Find events" : "Only people with the link"}</b>{live ? "" : " · applies when you publish"}</span>
-      </span>
-      <VisButtons picked={picked} onPick={setPicked} />
-    </form>
-  )
-}
-
-function VisButtons({ picked, onPick }: { picked: Visibility; onPick: (v: Visibility) => void }) {
-  const { pending } = useFormStatus()
-  return (
-    <div className="seg visnow__seg" role="group" aria-label="Who can find this event">
-      {(["private", "public"] as Visibility[]).map((k) => (
-        <button key={k} type={picked === k ? "button" : "submit"} name="visibility" value={k} aria-pressed={picked === k}
-          className={`seg__o${picked === k ? " is-on" : ""}`} disabled={pending} onClick={() => { if (picked !== k) onPick(k) }}>
-          <Icon name={VISIBILITY[k].icon} size={16} />{VISIBILITY[k].label}
-        </button>
-      ))}
-    </div>
   )
 }
