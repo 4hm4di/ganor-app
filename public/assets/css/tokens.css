@@ -44,5 +44,5 @@
   --ganor-ease-in-out: cubic-bezier(.65,0,.35,1);
   --ganor-ease-out: cubic-bezier(.22,1,.36,1);
   --ganor-duration-fast: 200ms; --ganor-duration: 360ms; --ganor-duration-slow: 600ms;
-  --ganor-loader-duration: 2200ms;  /* the loader is the reveal on a loop */
+  --ganor-loader-duration: 1400ms;  /* the loader is the reveal on a loop */
 }

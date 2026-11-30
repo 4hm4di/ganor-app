@@ -818,7 +818,7 @@ body.plain .nav { color: var(--ganor-ink); }
 .intro__loader { height: clamp(57px, 9.2vw, 94px); width: auto; color: #fff; }
 .intro__word { height: clamp(53px, 8.6vw, 88px); width: auto; color: #fff; } /* cap height = symbol / 1.14 */
 /* Primary logo entrance: the G reveals (SVG), then the wordmark wipes in from the left at 1.15 s */
-.intro__word { clip-path: inset(-10% 100% -10% 0); animation: word-in 500ms cubic-bezier(.22, 1, .36, 1) 1150ms forwards; }
+.intro__word { clip-path: inset(-10% 100% -10% 0); animation: word-in 500ms cubic-bezier(.22, 1, .36, 1) 620ms forwards; }
 @keyframes word-in { to { clip-path: inset(-10% 0 -10% 0); } }
 @media (prefers-reduced-motion: reduce) { .intro__word { clip-path: none; animation: none; } }
 .intro__status { display: inline-flex; align-items: center; gap: 8px; font: var(--ganor-label); letter-spacing: var(--ganor-label-tracking); text-transform: uppercase; color: var(--ganor-lavender); }

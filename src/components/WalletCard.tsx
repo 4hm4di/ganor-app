@@ -37,7 +37,7 @@ export function WalletCard({
   const st = status ?? STATUS[account?.status ?? "missing"] ?? STATUS.pending
   return (
     <article className="wcard" aria-label={brand} data-reveal>
-      <span className="wcard__mark" aria-hidden="true"><GanorSymbol size={220} /></span>
+      <span className="wcard__pattern" aria-hidden="true" />
       <header className="wcard__top">
         <span className="wcard__brand"><GanorSymbol size={22} />{brand}</span>
         <span className={`wcard__st wcard__st--${st.tone}`}><Icon name={st.icon} size={14} />{st.label}</span>

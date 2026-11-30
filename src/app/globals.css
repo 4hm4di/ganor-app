@@ -544,7 +544,7 @@ img { max-width: 100%; display: block; }
 .ledger li b { flex: none; font-variant-numeric: tabular-nums; }
 .types li > span:first-child { min-width: 0; }
 .types b { overflow-wrap: anywhere; }
-/* Loader motion lives in Loader.tsx (SMIL): the logo reveal on a 2.2 s loop. Under reduced motion, show the still G. */
+/* Loader motion lives in Loader.tsx (SMIL): the logo reveal on a 1.4 s loop. Under reduced motion, show the still G. */
 @media (prefers-reduced-motion: reduce) { .loader__anim { display: none; } .loader__still { opacity: 1 !important; } }
 .bank__amount { font-variant-numeric: tabular-nums; }
 .btn.is-armed { background: var(--ganor-danger); color: #fff; box-shadow: none; }
@@ -1621,7 +1621,8 @@ form[data-busy="confirm"] .field, form[data-busy="confirm"] .checkrow { opacity:
    Wallet card (Wallet page and payout account)
    ===================================================================== */
 .wcard { position: relative; overflow: hidden; isolation: isolate; display: grid; grid-template-rows: auto 1fr auto; gap: 14px; width: 100%; max-width: 440px; aspect-ratio: 1.586; min-height: 220px; padding: clamp(16px, 4.5cqi, 24px); border-radius: 22px; color: #fff; background: radial-gradient(120% 140% at 100% 0%, #5B54E0 0%, #3730B8 42%, #1E1A6E 100%); box-shadow: 0 20px 40px -22px rgba(30, 26, 110, .7), inset 0 1px 0 rgba(255, 255, 255, .14); container-type: inline-size; }
-.wcard__mark { position: absolute; right: -60px; bottom: -70px; z-index: -1; color: rgba(255, 255, 255, .07); pointer-events: none; }
+/* The Routes pattern on the right of the card, fading out before the text (as on the bank card). */
+.wcard__pattern { position: absolute; inset: 0 0 0 38%; z-index: -1; pointer-events: none; background: url(/img/pattern-indigo.svg) 0 0 / 192px 192px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 70%); mask-image: linear-gradient(90deg, transparent, #000 70%); }
 .wcard__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .wcard__brand { display: inline-flex; align-items: center; gap: 8px; font: 700 14px/20px var(--ganor-font-display); letter-spacing: .01em; }
 .wcard__st { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font: 600 11px/16px var(--ganor-font-body); background: rgba(255, 255, 255, .14); white-space: nowrap; }

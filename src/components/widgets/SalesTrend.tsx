@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 
 type Day = { day: string; label: string; count: number }
 
@@ -11,6 +11,9 @@ export function SalesTrend({ days, total, capacity, daysLeft, unit = "sold", end
   endLabel?: string; projDelta?: boolean
 }) {
   const [hover, setHover] = useState<number | null>(null)
+  const boxRef = useRef<HTMLDivElement>(null)
+  const tipRef = useRef<HTMLParagraphElement>(null)
+  const [size, setSize] = useState({ box: 0, tip: 0 })
   const inWindow = days.reduce((n, d) => n + d.count, 0)
   const base = Math.max(0, total - inWindow)
   const cum: number[] = []
@@ -38,10 +41,32 @@ export function SalesTrend({ days, total, capacity, daysLeft, unit = "sold", end
     ? projSteps ? (projDelta ? `About ${(projected - total).toLocaleString("en-NG")} more in the ${endLabel}` : `About ${projected.toLocaleString("en-NG")} by ${endLabel}`) : `${days[last]?.label} · ${days[last]?.count ?? 0} ${unit}`
     : `${days[h]?.label} · ${days[h]?.count ?? 0} ${unit} · ${cum[h]?.toLocaleString("en-NG")} total`
 
+  // The running total only goes up, so the space above-left of the dot is always clear, while the
+  // dashed projection runs up-right. The label sits there (below the dot when it is near the top),
+  // kept inside the chart, so it never hides the projection or the card title.
+  useLayoutEffect(() => {
+    const box = boxRef.current, t = tipRef.current
+    if (!box || !t) return
+    const measure = () => setSize({ box: box.clientWidth, tip: t.offsetWidth })
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(box); ro.observe(t)
+    return () => ro.disconnect()
+  }, [tip])
+  const below = tipY < 0.3
+  let tipStyle: React.CSSProperties = { left: `clamp(70px, ${tipX * 100}%, calc(100% - 70px))`, top: `${tipY * 100}%` }
+  if (size.box && size.tip) {
+    const at = tipX * size.box
+    const leftSide = at + 10 - size.tip >= 0
+    const left = Math.max(0, Math.min(size.box - size.tip, leftSide ? at + 10 - size.tip : at - 10))
+    tipStyle = { left, top: `${tipY * 100}%`, transform: below ? "translateY(16px)" : "translateY(calc(-100% - 16px))" }
+  }
+
   return (
     <div className="strend">
       <div
         className="chart strend__chart"
+        ref={boxRef}
         onPointerMove={(e) => {
           const r = e.currentTarget.getBoundingClientRect()
           const i = Math.round(((e.clientX - r.left) / r.width) * slots)
@@ -59,7 +84,7 @@ export function SalesTrend({ days, total, capacity, daysLeft, unit = "sold", end
         {/* HTML dots keep their round shape at any card width (the SVG itself stretches). */}
         {projSteps > 0 && <span className="strend__pdot" style={{ left: `${(x(slots) / W) * 100}%`, top: `${(y(projected) / H) * 100}%` }} aria-hidden="true" />}
         <span className="chart__dot" style={{ left: `${tipX * 100}%`, top: `${tipY * 100}%` }} aria-hidden="true" />
-        <p className="chart__tip" style={{ left: `clamp(70px, ${tipX * 100}%, calc(100% - 70px))`, top: `${tipY * 100}%` }}>{tip}</p>
+        <p className="chart__tip" ref={tipRef} style={tipStyle}>{tip}</p>
       </div>
       <p className="card__foot strend__foot">
         <span>{days[0]?.label}</span>

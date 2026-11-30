@@ -1,10 +1,10 @@
 import { useId } from "react"
 import { PIN_PATH, SYMBOL_PATH } from "./brandPaths"
 
-// The Ganor loader IS the logo reveal on a 2.2 s loop: the route (ring) sweeps in from 12 o'clock,
+// The Ganor loader IS the logo reveal on a 1.4 s loop (the full G is formed by 0.62 s): the route (ring) sweeps in from 12 o'clock,
 // the pin's point swings round to 232 degrees, the G closes and holds, then fades and starts again.
 // SMIL drives it so it runs without JavaScript; globals.css swaps in the still G under prefers-reduced-motion.
-const DUR = "2.2s"
+const DUR = "1.4s"
 const SPL = "0.65 0 0.35 1"
 
 export function Loader({ size = 24, label, className = "" }: { size?: number; label?: string; className?: string }) {
@@ -28,7 +28,7 @@ export function Loader({ size = 24, label, className = "" }: { size?: number; la
           <g>
             <path fill="#000" d={PIN_PATH} />
             <animateTransform attributeName="transform" type="rotate" dur={DUR} repeatCount="indefinite"
-              values="142 60 60;142 60 60;-12 60 60;4 60 60;0 60 60;0 60 60" keyTimes="0;0.2545;0.4159;0.4977;0.5227;1"
+              values="142 60 60;142 60 60;-12 60 60;4 60 60;0 60 60;0 60 60" keyTimes="0;0.2286;0.3571;0.4071;0.4429;1"
               calcMode="spline" keySplines={`0 0 1 1;${SPL};${SPL};${SPL};0 0 1 1`} />
           </g>
         </mask>
@@ -36,13 +36,13 @@ export function Loader({ size = 24, label, className = "" }: { size?: number; la
       <g className="loader__anim" mask={`url(#${mask})`}>
         <circle cx="60" cy="60" r="43.5" fill="none" stroke="currentColor" strokeWidth="33" pathLength={1}
           strokeDasharray="1 1" strokeDashoffset="1" transform="rotate(-90 60 60)">
-          <animate attributeName="stroke-dashoffset" dur={DUR} repeatCount="indefinite" values="1;0;0" keyTimes="0;0.2364;1"
+          <animate attributeName="stroke-dashoffset" dur={DUR} repeatCount="indefinite" values="1;0;0" keyTimes="0;0.2143;1"
             calcMode="spline" keySplines={`${SPL};0 0 1 1`} />
         </circle>
-        <animate attributeName="opacity" dur={DUR} repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.5227;0.6045;1" />
+        <animate attributeName="opacity" dur={DUR} repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.4429;0.5286;1" />
       </g>
       <path className="loader__still" fill="currentColor" fillRule="evenodd" d={SYMBOL_PATH} opacity="0">
-        <animate attributeName="opacity" dur={DUR} repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.5227;0.6045;0.8864;1" />
+        <animate attributeName="opacity" dur={DUR} repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.4429;0.5286;0.8857;1" />
       </path>
     </svg>
   )
