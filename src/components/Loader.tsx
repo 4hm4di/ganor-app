@@ -60,7 +60,7 @@ export function GanorSymbol({ size = 32 }: { size?: number }) {
 export function PageLoader({ label = "Loading" }: { label?: string }) {
   return (
     <div className="pageloader" role="status" aria-live="polite">
-      <Loader size={72} />
+      <Loader size={40} />
       <span>{label}…</span>
     </div>
   )

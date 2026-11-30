@@ -58,7 +58,7 @@ export function SetupChecklist({ steps, first, welcome }: { steps: SetupStep[]; 
                 {!s.done && <small className="setup__why">{s.why}</small>}
               </span>
               {s.done ? <span className="sr-only">Done</span> : (
-                <Link href={s.href} className={`btn btn--xs ${isNext ? "btn--primary" : "btn--ghost"} btn--plain`}>{s.cta}<Icon name="arrow-right" size={16} /></Link>
+                <Link href={s.href} className="setup__go" aria-label={`${s.cta}: ${s.title}`}><Icon name="arrow" size={18} /></Link>
               )}
             </li>
           )

@@ -468,7 +468,7 @@ img { max-width: 100%; display: block; }
 /* Without a circle, it matches the button text instead. */
 .btn > .loader { width: 1.15em; height: 1.15em; }
 .oauth__btn .loader { width: 20px; height: 20px; }
-.pageloader { min-height: 50vh; display: grid; place-content: center; justify-items: center; gap: 14px; color: var(--accent-text); }
+.pageloader { min-height: 50vh; display: grid; place-content: center; justify-items: center; gap: 10px; color: var(--accent-text); }
 .pageloader span { font: 600 13px/18px var(--ganor-font-body); color: var(--ganor-muted); }
 .upload__busy { gap: 10px; align-content: center; color: var(--accent-text); }
 .upload__busy span { color: var(--text); }
@@ -1515,8 +1515,8 @@ html { scroll-padding-top: calc(76px + env(safe-area-inset-top)); }
 .setup__bar { height: 8px; border-radius: 999px; background: var(--ganor-sand); overflow: hidden; }
 .setup__bar i { display: block; height: 100%; width: 100%; border-radius: inherit; background: var(--ganor-success); transform-origin: left; transform: scaleX(var(--w)); transition: transform 500ms cubic-bezier(.23, 1, .32, 1); }
 .setup__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 8px; }
-/* Minimal steps: small "Optional" label, title, one line of subtext, the button underneath. */
-.setup__i { display: grid; grid-template-columns: 36px 1fr; gap: 0 12px; align-items: start; padding: 12px; border-radius: 14px; background: var(--ganor-sand); }
+/* Minimal steps: small "Optional" label, title, one line of subtext, and a round arrow on the right. */
+.setup__i { position: relative; display: grid; grid-template-columns: 36px 1fr 40px; gap: 0 12px; align-items: center; padding: 12px; border-radius: 14px; background: var(--ganor-sand); }
 .setup__i.is-next { background: var(--surface); box-shadow: inset 0 0 0 2px var(--ganor-indigo); }
 .setup__ic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--surface); color: var(--accent-text); }
 .setup__i.is-next .setup__ic { background: var(--ganor-indigo); color: #fff; }
@@ -1527,9 +1527,15 @@ html { scroll-padding-top: calc(76px + env(safe-area-inset-top)); }
 .setup__i.is-done .setup__t b { color: var(--ganor-muted); text-decoration: line-through; text-decoration-color: var(--ganor-line); }
 .setup__opt { font: 600 10px/14px var(--ganor-font-body) !important; letter-spacing: .08em; text-transform: uppercase; color: var(--ganor-muted); }
 .setup__why { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.setup__i .btn { white-space: nowrap; gap: 4px; grid-column: 2; justify-self: start; margin-top: 10px; }
+/* The action is a round arrow; the whole card is its tap area. */
+.setup__go { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--surface); color: var(--accent-text); box-shadow: inset 0 0 0 1px var(--ganor-line); transition: transform 160ms ease-out, background-color 160ms ease; }
+.setup__go::after { content: ""; position: absolute; inset: 0; border-radius: 14px; }
+@media (hover: hover) { .setup__i:hover .setup__go { transform: translateX(2px); } }
+.setup__go:active { transform: scale(.94); }
+.setup__go:focus-visible { outline: 2px solid var(--ganor-indigo); outline-offset: 2px; }
+.setup__i.is-next .setup__go { background: var(--ganor-indigo); color: #fff; box-shadow: none; }
 .theme-dark .setup__i.is-next { box-shadow: inset 0 0 0 2px var(--accent-text); }
-.theme-dark .setup__i.is-next .setup__ic { background: var(--accent-text); color: #15132A; }
+.theme-dark .setup__i.is-next .setup__ic, .theme-dark .setup__i.is-next .setup__go { background: var(--accent-text); color: #15132A; }
 .theme-dark .setup__i.is-done .setup__ic { background: rgba(46, 160, 95, .18); color: #7FD6A3; }
 
 /* =====================================================================
