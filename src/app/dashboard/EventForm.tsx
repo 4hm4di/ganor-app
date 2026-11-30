@@ -42,7 +42,7 @@ export function EventForm({ initial, mode, kind, plan }: { initial?: Values; mod
 
       <label className="field">
         <span className="field__label">Event name</span>
-        <input autoComplete="off" name="title" required maxLength={120} defaultValue={String(v.title ?? "")} placeholder="Kano Halal Trade Fair 2026…" />
+        <input autoComplete="off" name="title" required maxLength={120} defaultValue={String(v.title ?? "")} placeholder="Kano Trade Fair 2026…" />
       </label>
 
       <div className="grid2">
@@ -100,7 +100,7 @@ export function EventForm({ initial, mode, kind, plan }: { initial?: Values; mod
         <input type="checkbox" name="halal_friendly" defaultChecked={halal} />
         <span>
           <b>Halal-friendly</b>
-          <span className="small muted">How it&rsquo;s run (halal food, no alcohol, prayer time and space) or what it&rsquo;s about (Islamic finance, halal trade). This is your description; Ganor doesn&rsquo;t certify events.</span>
+          <span className="small muted">Tick this if it applies, and say what&rsquo;s included in your event details. This is your description; Ganor doesn&rsquo;t certify events.</span>
         </span>
       </label>
 
