@@ -1867,7 +1867,7 @@ form[data-busy="confirm"] .field, form[data-busy="confirm"] .checkrow { opacity:
 .evhealth li { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "t b" "bar n"; gap: 6px 10px; align-items: center; padding: 10px; border-radius: 12px; }
 .evhealth li:nth-child(odd) { background: var(--ganor-sand); }
 .evhealth__t { grid-area: t; display: grid; min-width: 0; }
-.evhealth__t b { font: 600 14px/20px var(--ganor-font-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.evhealth__t b { font: 600 14px/20px var(--ganor-font-body); overflow-wrap: anywhere; }
 .evhealth__t b a { color: inherit; text-decoration: none; }
 .evhealth__t small { color: var(--ganor-muted); font: 500 12px/17px var(--ganor-font-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .evhealth .badge { grid-area: b; justify-self: end; }
@@ -1941,3 +1941,63 @@ form[data-busy="confirm"] .field, form[data-busy="confirm"] .checkrow { opacity:
 .ev-side:focus-visible { outline: 2px solid var(--ganor-indigo); outline-offset: 3px; }
 @media (min-width: 900px) { .tbar { display: none; } }
 @media (prefers-reduced-motion: reduce) { .tbar { transition: opacity 120ms linear; } .tbar.is-away { transform: none; } }
+
+/* =====================================================================
+   Floating surfaces: menus, dialogs, the phone ticket bar and toasts use
+   the website header's glass (ganor.ng .nav.is-solid): sand at 88% with a
+   saturated 14px blur and a hairline edge. Dark mode uses the dark surface.
+   ===================================================================== */
+:root { --glass-bg: rgba(246, 241, 231, .88); --glass-filter: saturate(1.4) blur(14px); }
+.theme-dark { --glass-bg: rgba(25, 23, 41, .84); }
+
+.acct__menu, .chooser__panel, .crop__panel, .pubdlg, .tbar, .toast, .theme-dark .toast, .appsheet {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+.tbar { border-color: var(--ganor-line); }
+/* Tablets: a centred bar, not one stretched edge to edge. */
+@media (min-width: 600px) { .tbar { left: 50%; right: auto; width: min(560px, calc(100% - 24px)); transform: translateX(-50%); } .tbar.is-away { transform: translate(-50%, calc(100% + 24px)); } }
+
+/* The app header gets the same glass, drawn on a layer behind it, so the header itself is not a
+   "backdrop root": the account menu that drops out of it then blurs the page, not just the header. */
+.topbar { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.topbar::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--topbar-bg); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); pointer-events: none; }
+.topbar--hq::before { background: var(--ganor-ink); -webkit-backdrop-filter: none; backdrop-filter: none; }
+@media (hover: none), (max-width: 760px) {
+  .topbar { background: transparent; }
+  .topbar::before { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .topbar--hq::before { background: var(--ganor-ink); }
+}
+
+/* Toasts on glass: dark text in light mode, the existing light colours in dark mode. */
+.toast { color: var(--text); box-shadow: 0 0 0 1px var(--ganor-line), 0 18px 40px -14px rgb(14 13 24 / .35); }
+.toast--error { box-shadow: inset 0 0 0 1px rgba(229, 72, 77, .35), 0 18px 40px -14px rgb(14 13 24 / .35); }
+.toast--ok .toast__ic { background: rgba(46, 160, 95, .14); color: var(--ganor-success); }
+.toast--error .toast__ic { background: rgba(229, 72, 77, .12); color: var(--ganor-danger); }
+.toast--ok .toast__bar { background: var(--ganor-success); }
+.toast--error .toast__bar { background: var(--ganor-danger); }
+.toast__x { color: var(--ganor-muted); }
+@media (hover: hover) and (pointer: fine) { .toast__x:hover { background: rgba(21, 19, 42, .06); color: var(--text); } }
+.theme-dark .toast { color: #fff; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), 0 18px 40px -14px rgb(0 0 0 / .6); }
+.theme-dark .toast--ok .toast__ic { background: rgba(46, 160, 95, .22); color: #7FD6A3; }
+.theme-dark .toast--error .toast__ic { background: rgba(229, 72, 77, .22); color: #FF9A9E; }
+.theme-dark .toast--ok .toast__bar { background: #7FD6A3; }
+.theme-dark .toast--error .toast__bar { background: #FF9A9E; }
+.theme-dark .toast__x { color: rgba(255,255,255,.7); }
+
+/* Account menu: wide enough that System, Light and Dark get equal buttons. */
+.acct__menu { width: 300px; }
+.themesw { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.themesw button { min-width: 0; padding: 0 6px; white-space: nowrap; }
+
+/* No blur support, or the person asked for less transparency: solid surfaces. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .acct__menu, .chooser__panel, .crop__panel, .pubdlg, .tbar, .toast, .theme-dark .toast { background: var(--surface); }
+  .appsheet { background: var(--ganor-sand); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .acct__menu, .chooser__panel, .crop__panel, .pubdlg, .tbar, .toast, .theme-dark .toast { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .appsheet { background: var(--ganor-sand); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (prefers-reduced-motion: reduce) and (min-width: 600px) { .tbar.is-away { transform: translateX(-50%); } }

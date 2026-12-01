@@ -269,8 +269,10 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           const paid = tickets.filter((t) => t.price_kobo > 0)
           const from = paid.length ? Math.min(...paid.map((t) => t.price_kobo)) : 0
           const soldOut = tickets.every((t) => t.quantity - t.sold <= 0)
-          const label = soldOut ? "See tickets" : !paid.length ? "RSVP" : paidOpen ? "Get tickets" : "See tickets"
-          const note = soldOut ? "Sold out" : paid.length && !paidOpen ? "Sales open soon" : undefined
+          // Paid tickets can't be bought on the page yet (no online checkout), so the bar never
+          // promises "Get tickets" for them: it shows them and says sales open soon.
+          const label = soldOut ? "See tickets" : !paid.length ? "RSVP" : "See tickets"
+          const note = soldOut ? "Sold out" : paid.length ? "Sales open soon" : undefined
           return <TicketBar label={label} price={paid.length ? `From ${formatNaira(from)}` : "Free entry"} note={note} />
         })()}
       </div>
