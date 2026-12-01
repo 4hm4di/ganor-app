@@ -41,7 +41,7 @@ export function normalizeCity(raw: string) {
 export const FEE_RATE = 0.06
 export const FEE_LABEL = "6% + ₦100"
 // What the fee includes, said the same way everywhere a host or buyer sees the fee.
-export const FEE_INCLUDES = "payment gateway included (card, transfer and USSD through Paystack)"
+export const FEE_INCLUDES = "payment gateway included (card, transfer and USSD)"
 export const MIN_TICKET_NAIRA = 1000
 export const FEE_FLAT_KOBO = 100_00
 
