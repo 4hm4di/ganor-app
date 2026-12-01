@@ -29,7 +29,7 @@
   --text: var(--ganor-ink);
   --accent-text: var(--ganor-indigo);
   --chart-bar: var(--ganor-indigo);
-  --topbar-bg: rgba(246, 241, 231, .92);
+  --topbar-bg: rgba(246, 241, 231, .88);
   color-scheme: light;
 }
 
@@ -859,7 +859,7 @@ html.is-locked { overflow: hidden; }
   --surface: #191729;
   --text: #F2F0FA;
   --accent-text: #ABA5F6;
-  --topbar-bg: rgba(14, 13, 24, .86);
+  --topbar-bg: rgba(14, 13, 24, .8);
   --ganor-sand: #242238;
   --ganor-line: #322F49;
   --ganor-muted: #A8A4BF;
@@ -1333,9 +1333,6 @@ body { min-height: 100vh; min-height: 100svh; }
 html { scroll-padding-top: calc(76px + env(safe-area-inset-top)); }
 /* The header gets its own compositor layer, sits above animated cards and hero lines, and skips the costly blur on touch screens. */
 .topbar { z-index: 40; transform: translateZ(0); backface-visibility: hidden; }
-@media (hover: none), (max-width: 760px) {
-  .topbar { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--bg); }
-}
 
 /* ---------- Result banners (Toaster) ---------- */
 .toasts { position: fixed; z-index: 90; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(440px, calc(100% - 24px)); display: grid; gap: 8px; pointer-events: none; }
@@ -1963,10 +1960,15 @@ form[data-busy="confirm"] .field, form[data-busy="confirm"] .checkrow { opacity:
    "backdrop root": the account menu that drops out of it then blurs the page, not just the header. */
 .topbar { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .topbar::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--topbar-bg); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); pointer-events: none; }
-.topbar--hq::before { background: var(--ganor-ink); -webkit-backdrop-filter: none; backdrop-filter: none; }
-@media (hover: none), (max-width: 760px) {
-  .topbar { background: transparent; }
+/* Every header, on every screen size: host, guest, gate and HQ. HQ keeps its ink colour, as glass. */
+.topbar--hq { background: transparent; }
+.topbar--hq::before { background: rgba(21, 19, 42, .82); }
+@media (prefers-reduced-transparency: reduce) {
   .topbar::before { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .topbar--hq::before { background: var(--ganor-ink); }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .topbar::before { background: var(--bg); }
   .topbar--hq::before { background: var(--ganor-ink); }
 }
 
