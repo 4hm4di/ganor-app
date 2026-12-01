@@ -63,7 +63,7 @@ export function PayoutsView({ sp, all, plans, found, trackError, wallet = null }
   }
   const q = (sp.q ?? "").trim().slice(0, 80)
   const tiles = [
-    { label: "Paid sales", value: sum("gross_kobo"), naira: true, icon: "wallet", tone: "green", sub: "All hosts, all time" },
+    { label: "Paid sales", value: Math.round(sum("gross_kobo") / 100), naira: true, icon: "wallet", tone: "green", sub: "All hosts, all time" },
     { label: "Paid tickets", value: sum("tickets_sold"), icon: "ticket", tone: "ink", sub: "Tickets sold for money" },
     { label: "Accounts to check", value: toCheck, icon: "verified", tone: toCheck ? "marigold" : "ink", sub: toCheck ? <Link href={href({ tab: "accounts", show: "pending" })}>Check them now</Link> : "All checked" },
     { label: "RSVP plans due", value: due.length, icon: "receipt", tone: due.length ? "marigold" : "ink", sub: due.length ? <Link href={href({ tab: "plans", show: undefined })}>See who owes</Link> : "Nothing owed" },
@@ -130,7 +130,7 @@ export function PayoutsView({ sp, all, plans, found, trackError, wallet = null }
                         </dl>
                       ) : <small><Icon name="warning" size={14} /> No payout account yet, but they sell paid tickets. They can&rsquo;t be paid until they add one.</small>}
                       <small className="pacct__sales"><Icon name="ticket" size={14} />{r.tickets_sold.toLocaleString("en-NG")} paid tickets · {formatNaira(Number(r.gross_kobo))} sales · {r.paid_events} paid {r.paid_events === 1 ? "event" : "events"}{r.updated_at ? ` · details updated ${formatDate(r.updated_at, { day: "numeric", month: "short" })}` : ""}</small>
-                      {r.status_note && <small className="pacct__note"><Icon name="info" size={14} />Note to host: {r.status_note}</small>}
+                      {r.status === "rejected" && r.status_note && <small className="pacct__note"><Icon name="info" size={14} />Note to host: {r.status_note}</small>}
                     </div>
                     {r.bank_name && (
                       <form action={setPayoutStatus} className="arow__side pacct__act">

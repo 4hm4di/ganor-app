@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/server"
 import { Icon } from "@/components/Icon"
-import { CATEGORIES, CITIES, eventPhase, formatDate, formatNaira, formatTime } from "@/lib/ganor"
+import { CATEGORIES, CITIES, eventPhase, formatDate, formatNaira, formatTime, normalizeCity } from "@/lib/ganor"
 import { PhasePill } from "@/components/PhasePill"
 
 export const metadata: Metadata = {
@@ -16,7 +16,7 @@ export default async function Events({ searchParams }: { searchParams: Promise<S
   const sp = await searchParams
   const q = (sp.q ?? "").trim().slice(0, 80)
   const type = (CATEGORIES as readonly string[]).includes(sp.type ?? "") ? sp.type! : ""
-  const city = (CITIES as readonly string[]).includes(sp.city ?? "") ? sp.city! : ""
+  const city = (CITIES as readonly string[]).includes(normalizeCity(sp.city ?? "")) ? normalizeCity(sp.city ?? "") : ""
   const halal = sp.halal === "1"
 
   const supabase = await createClient()
@@ -31,9 +31,15 @@ export default async function Events({ searchParams }: { searchParams: Promise<S
   const { now, sixAgo } = clock()
   query = query.or(`ends_at.gt.${now},and(ends_at.is.null,starts_at.gt.${sixAgo})`)
   if (type) query = query.eq("category", type)
-  if (city) query = query.eq("city", city)
+  // ilike without wildcards: the same city whatever the capitals ("kano", "KANO").
+  if (city) query = query.ilike("city", city)
   if (halal) query = query.eq("halal_friendly", true)
-  if (q) query = query.or(`title.ilike.%${q.replace(/[%,()]/g, " ")}%,venue_name.ilike.%${q.replace(/[%,()]/g, " ")}%`)
+  // Every word must appear somewhere: title, venue, address, city, type or description.
+  // "islamic finance kano" finds the conference in Kano even though "kano" isn't in its title.
+  const words = q.replace(/[%,()"\\*:]/g, " ").split(/\s+/).filter((w) => w.length > 1).slice(0, 5)
+  for (const w of words) {
+    query = query.or(["title", "venue_name", "venue_address", "city", "category", "description"].map((c) => `${c}.ilike.%${w}%`).join(","))
+  }
   const { data: events } = await query
 
   const heading = [halal ? "Halal-friendly" : "", type || "Events", city ? `in ${city}` : "near you"].filter(Boolean).join(" ")

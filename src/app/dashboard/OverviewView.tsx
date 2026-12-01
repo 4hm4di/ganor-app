@@ -31,7 +31,8 @@ export type OverviewEvent = {
 
 const TONE: Record<string, string> = { bad: "badge--bad", warn: "badge--warn", ok: "badge--ok", info: "" }
 
-export function OverviewView({ range, first, stats, events, suspended, passwordUpdated, setup, hqNotes = [], health = null, gateTeam = 0 }: {
+export function OverviewView({ range, first, stats, events, suspended, passwordUpdated, setup, hqNotes = [], health = null, gateTeam = 0, paidOpen = true }: {
+  paidOpen?: boolean
   hqNotes?: { eventId: string; title: string; note: string; at: string }[]
   health?: HostHealthData | null; gateTeam?: number
   range: number; first?: string; stats: Stats | null; events: OverviewEvent[]; suspended: { reason: string } | null; passwordUpdated: boolean
@@ -50,7 +51,7 @@ export function OverviewView({ range, first, stats, events, suspended, passwordU
   const per = new Map((health?.events ?? []).map((x) => [x.event_id, x]))
 
   // Every event that hasn't ended, against its capacity (its target) and its selling time.
-  const upcoming = [...live, ...coming].map(({ e, phase }) => ({ e, live: phase === "live", h: eventHealth(e), onSale: e.ticket_types.some((t) => t.on_sale) }))
+  const upcoming = [...live, ...coming].map(({ e, phase }) => ({ e, live: phase === "live", h: eventHealth(e), onSale: e.ticket_types.some((t) => t.on_sale && (t.price_kobo === 0 || paidOpen)) }))
   const rankTone = { bad: 0, warn: 1, info: 2, ok: 3 } as const
   const targets = [...upcoming].sort((a, b) => Number(b.live) - Number(a.live) || rankTone[a.h.tone] - rankTone[b.h.tone] || a.e.starts_at.localeCompare(b.e.starts_at)).slice(0, 6)
   const capLeft = upcoming.reduce((n, u) => n + Math.max(0, u.h.cap - u.h.sold), 0)
@@ -179,7 +180,7 @@ export function OverviewView({ range, first, stats, events, suspended, passwordU
                   ) : <span><Icon name="calendar" size={28} /></span>}
                 </div>
                 <div className="nextup__body">
-                  <PhasePill phase={nextUp.phase} />
+                  <PhasePill phase={nextUp.phase} waiting={!paidOpen && nextUp.e.ticket_types.some((t) => t.price_kobo > 0)} />
                   <b>{nextUp.e.title}</b>
                   <small>{formatDate(nextUp.e.starts_at)} · {formatTime(nextUp.e.starts_at)} · {nextUp.e.venue_name}, {nextUp.e.city}</small>
                   {nextUp.phase === "live" && gate ? (

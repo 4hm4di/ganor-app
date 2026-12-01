@@ -5,6 +5,7 @@ import { getUserId } from "@/lib/supabase/server"
 import { Icon } from "@/components/Icon"
 import { eventPhase, formatDate, formatNaira, formatTime, type EventPhase } from "@/lib/ganor"
 import { PhasePill } from "@/components/PhasePill"
+import { paidSalesState } from "@/lib/sales"
 
 export const metadata: Metadata = { title: "My events" }
 
@@ -57,11 +58,15 @@ export default async function MyEvents({ searchParams }: { searchParams: Promise
   const { supabase, userId } = await getUserId()
   if (!userId) redirect("/login")
 
-  const { data: events } = await supabase
-    .from("events")
-    .select("id, title, city, venue_name, starts_at, ends_at, status, cover_url, visibility, event_kind, ticket_types(quantity, sold, on_sale, price_kobo)")
-    .eq("host_id", userId)
-    .order("starts_at", { ascending: true })
+  const [{ data: events }, { data: payout }] = await Promise.all([
+    supabase
+      .from("events")
+      .select("id, title, city, venue_name, starts_at, ends_at, status, cover_url, visibility, event_kind, ticket_types(quantity, sold, on_sale, price_kobo)")
+      .eq("host_id", userId)
+      .order("starts_at", { ascending: true }),
+    supabase.from("payout_accounts").select("status, paystack_subaccount_code").eq("host_id", userId).maybeSingle(),
+  ])
+  const paidOpen = paidSalesState(payout).open
 
   const now = clock()
   const all = (events ?? []).map((e) => {
@@ -180,7 +185,7 @@ export default async function MyEvents({ searchParams }: { searchParams: Promise
                       {e.ticket_types.length ? `${sold.toLocaleString("en-NG")} of ${total.toLocaleString("en-NG")} ${free ? "RSVPs" : "tickets"}${gross ? ` · ${formatNaira(gross)}` : ""}` : "No tickets yet"}
                     </span>
                   </span>
-                  <PhasePill phase={phase} />
+                  <PhasePill phase={phase} waiting={!paidOpen && e.event_kind !== "rsvp" && e.ticket_types.some((t) => t.price_kobo > 0)} />
                 </Link>
               ))}
             </div>

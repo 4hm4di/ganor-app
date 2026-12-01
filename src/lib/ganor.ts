@@ -29,10 +29,19 @@ export const CITIES = [
   "Katsina", "Lagos", "Maiduguri", "Port Harcourt", "Sokoto", "Zaria",
 ] as const
 
+// A typed city in its listed spelling ("kano " → "Kano"), so the city filter finds it.
+// Cities not on the list keep what the host typed, with spaces tidied.
+export function normalizeCity(raw: string) {
+  const t = raw.trim().replace(/\s+/g, " ")
+  return (CITIES as readonly string[]).find((c) => c.toLowerCase() === t.toLowerCase()) ?? t
+}
+
 // Ganor fee on paid tickets: 6% + ₦100 per ticket (same as private.ganor_fee_kobo in the database).
 // Free tickets cost nothing. Paid tickets cost at least MIN_TICKET_NAIRA.
 export const FEE_RATE = 0.06
 export const FEE_LABEL = "6% + ₦100"
+// What the fee includes, said the same way everywhere a host or buyer sees the fee.
+export const FEE_INCLUDES = "payment gateway included (card, transfer and USSD through Paystack)"
 export const MIN_TICKET_NAIRA = 1000
 export const FEE_FLAT_KOBO = 100_00
 

@@ -22,7 +22,7 @@ import { BarChart } from "@/components/widgets/BarChart"
 import { SalesTrend } from "@/components/widgets/SalesTrend"
 import { Figure } from "@/components/widgets/Figure"
 import { RSVP_PLANS, planById, questionLimit, naira as nairaWhole } from "@/lib/plans"
-import { PhasePill } from "@/components/PhasePill"
+import { PhasePill, SALES_WAITING_LABEL } from "@/components/PhasePill"
 import { SalesNotice } from "@/components/SalesNotice"
 import type { SalesState } from "@/lib/sales"
 import { BackLink } from "@/components/BackLink"
@@ -60,11 +60,16 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanH
   const takeHome = (price: number) => (absorb ? Math.max(0, price - feeKobo(price)) : price)
   const earned = tickets.reduce((n, t) => n + takeHome(t.price_kobo) * t.sold, 0)
   const hasPaid = tickets.some((t) => t.price_kobo > 0)
+  // Paid tickets exist but payments aren’t open for this host yet.
+  const salesWaiting = ev.event_kind !== "rsvp" && hasPaid && !!sales && !sales.open
 
   const freeOnly = tickets.length > 0 && tickets.every((t) => t.price_kobo === 0)
   const fortnight = daily.reduce((n, d) => n + d.count, 0)
   const checkedIn = guests.filter((g) => g.in).length
   const phase = eventPhase(ev, tickets)
+  // A projection only means something for an event that is selling: not a draft, not ended,
+  // not one with nothing sold yet, and not paid tickets that can’t be bought yet.
+  const projects = (phase === "upcoming" || phase === "live") && sold > 0 && !salesWaiting
   const gateState = checkInState(ev)
   const over = phase === "ended" || phase === "cancelled"
   const vis: Visibility = ev.visibility === "private" ? "private" : "public"
@@ -75,7 +80,7 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanH
         <div>
           <BackLink href="/dashboard/events" label="My events" />
           <div className="actions" style={{ gap: 8 }}>
-            <PhasePill phase={phase} />
+            <PhasePill phase={phase} waiting={salesWaiting} />
             {ev.visibility === "private" && <span className="pill pill--private"><Icon name="lock" size={14} />Private</span>}
             {ev.halal_friendly && <span className="pill pill--halal"><Icon name="halal" size={14} />Halal-friendly</span>}
           </div>
@@ -106,10 +111,10 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanH
 
       <div className="bento">
         <article className="card card--sales" data-reveal>
-          <header className="card__head"><h2 className="card__title"><Icon name="receipt" />{freeOnly ? "RSVPs" : "Tickets sold"}</h2><span className="card__tag">{PHASE_LABEL[phase]}</span></header>
+          <header className="card__head"><h2 className="card__title"><Icon name="receipt" />{freeOnly ? "RSVPs" : "Tickets sold"}</h2><span className="card__tag">{salesWaiting && phase === "upcoming" ? SALES_WAITING_LABEL : PHASE_LABEL[phase]}</span></header>
           <p className="card__big"><Figure value={sold} /><small>of {total.toLocaleString("en-NG")}</small></p>
-          <SalesTrend days={daily.map((d) => ({ day: d.day, label: dayLabel(d.day), count: d.count }))} total={sold} capacity={total} daysLeft={daysLeft} unit={freeOnly ? "RSVPs" : "sold"} />
-          <p className="small muted" style={{ marginTop: 6 }}>{fortnight.toLocaleString("en-NG")} in the last 14 days{daysLeft > 0 ? ` · ${daysLeft} day${daysLeft === 1 ? "" : "s"} to go` : ""}. The dashed line is a projection from the last 7 days.</p>
+          <SalesTrend days={daily.map((d) => ({ day: d.day, label: dayLabel(d.day), count: d.count }))} total={sold} capacity={total} daysLeft={projects ? daysLeft : 0} unit={freeOnly ? "RSVPs" : "sold"} />
+          <p className="small muted" style={{ marginTop: 6 }}>{fortnight.toLocaleString("en-NG")} in the last 14 days{daysLeft > 0 ? ` · ${daysLeft} day${daysLeft === 1 ? "" : "s"} to go` : ""}.{projects ? " The dashed line is a projection from the last 7 days." : ""}</p>
         </article>
 
         <article className="card card--types" data-reveal>
@@ -229,7 +234,7 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanH
           <header className="card__head"><h2 className="card__title"><Icon name="wallet" />Payouts</h2><span className="card__tag">{hasPaid ? "6% + ₦100" : "Free"}</span></header>
           {hasPaid && (
             <div className="fee-row fee-row--top">
-              <span className="field__label">Who pays the Ganor fee <small>(6% + ₦100 per paid ticket)</small></span>
+              <span className="field__label">Who pays the Ganor fee <small>(6% + ₦100 per paid ticket, payment gateway included)</small></span>
               <FeeSeg eventId={ev.id} mode={absorb ? "absorb" : "buyer"} />
             </div>
           )}

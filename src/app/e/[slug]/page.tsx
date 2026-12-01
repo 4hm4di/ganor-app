@@ -13,7 +13,8 @@ import { ShareButtons } from "@/components/ShareButtons"
 import { Stars } from "@/components/Stars"
 import { HostRating } from "@/components/HostRating"
 import { ReportReview } from "@/components/ReportReview"
-import { CATEGORY_ICON, feeKobo, formatDate, formatNaira, formatTime , eventPhase, RATINGS_ENABLED } from "@/lib/ganor"
+import { TicketBar } from "./TicketBar"
+import { CATEGORY_ICON, feeKobo, formatDate, formatNaira, formatTime , eventPhase, RATINGS_ENABLED, FEE_LABEL, FEE_INCLUDES } from "@/lib/ganor"
 import { PhasePill } from "@/components/PhasePill"
 import { formStamp } from "@/lib/rsvp-guard"
 
@@ -227,7 +228,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           )}
         </div>
 
-        <aside className="ev-side card stack" aria-labelledby="tickets-h">
+        <aside id="tickets" tabIndex={-1} className="ev-side card stack" aria-labelledby="tickets-h">
           <span className="kicker"><Icon name="ticket" size={18} />Tickets</span>
           <h2 id="tickets-h" className="section-t">{ended ? "This event has ended" : tickets.length && tickets.every((t) => t.price_kobo === 0) ? "Free entry" : "Get your ticket"}</h2>
           {tickets.length ? (
@@ -247,6 +248,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
                   </div>
                 )
               })}
+              {buyerPays && hasPaidTickets && <p className="small muted">Ticket fee: {FEE_LABEL} per paid ticket, {FEE_INCLUDES}.</p>}
             </div>
           ) : (
             <p className="muted">Tickets will be added soon.</p>
@@ -263,6 +265,14 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
               : "Paid tickets for this event aren’t on sale yet. Check back soon, or message the host."}</span></div>
           )}
         </aside>
+        {live && !ended && tickets.length > 0 && (() => {
+          const paid = tickets.filter((t) => t.price_kobo > 0)
+          const from = paid.length ? Math.min(...paid.map((t) => t.price_kobo)) : 0
+          const soldOut = tickets.every((t) => t.quantity - t.sold <= 0)
+          const label = soldOut ? "See tickets" : !paid.length ? "RSVP" : paidOpen ? "Get tickets" : "See tickets"
+          const note = soldOut ? "Sold out" : paid.length && !paidOpen ? "Sales open soon" : undefined
+          return <TicketBar label={label} price={paid.length ? `From ${formatNaira(from)}` : "Free entry"} note={note} />
+        })()}
       </div>
     </>
   )

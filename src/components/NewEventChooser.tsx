@@ -1,13 +1,17 @@
 "use client"
 
 import Link from "next/link"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { createPortal } from "react-dom"
 import { useRouter } from "next/navigation"
 import { Icon } from "./Icon"
 import { RSVP_PLANS, naira } from "@/lib/plans"
 import { createClient } from "@/lib/supabase/client"
 import { freeLeftLabel, type FreeAllowance } from "@/lib/free-limit"
+
+// true only in the browser after hydration: the server has no document.body to portal into.
+const noop = () => () => {}
+const useMounted = () => useSyncExternalStore(noop, () => true, () => false)
 
 // "New event" opens this: pick paid tickets or a free RSVP; RSVP shows the plans first.
 export function NewEventChooser({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -33,7 +37,8 @@ export function NewEventChooser({ open, onClose }: { open: boolean; onClose: () 
     return () => { clearTimeout(t); document.removeEventListener("keydown", onKey); document.documentElement.classList.remove("is-locked") }
   }, [open, onClose])
 
-  if (!open) return null
+  const mounted = useMounted()
+  if (!open || !mounted) return null
   const close = () => { setStep("kind"); onClose() }
 
   return createPortal(
@@ -59,7 +64,7 @@ export function NewEventChooser({ open, onClose }: { open: boolean; onClose: () 
             <Link href="/dashboard/events/new?kind=paid" className="kind" onClick={close}>
               <span className="kind__ic"><Icon name="ticket" size={26} /></span>
               <b>Paid tickets</b>
-              <small>Sell tickets by card, transfer or USSD. Ganor takes 6% + ₦100 per paid ticket, nothing else.</small>
+              <small>Sell tickets by card, transfer or USSD. Ganor takes 6% + ₦100 per paid ticket, payment gateway included. No other charges.</small>
               <span className="kind__go">Create event <Icon name="arrow-right" size={16} /></span>
             </Link>
           </div>

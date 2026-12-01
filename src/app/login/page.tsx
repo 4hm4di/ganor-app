@@ -7,7 +7,11 @@ import { Icon } from "@/components/Icon"
 import { IDLE_MINUTES } from "@/lib/session"
 import { LoginForm } from "./LoginForm"
 
-export const metadata: Metadata = { title: "Host sign in" }
+// The tab title follows the form on screen (sign in, create an account, or email link).
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ mode?: string }> }): Promise<Metadata> {
+  const { mode } = await searchParams
+  return { title: mode === "signup" ? "Create a host account" : mode === "link" ? "Sign in with an email link" : "Host sign in" }
+}
 
 const ERRORS: Record<string, string> = {
   link: "That link has expired or was already used. Sign in again, or send yourself a new link.",

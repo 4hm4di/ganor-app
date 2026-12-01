@@ -7,7 +7,7 @@ import { MIN_TICKET_NAIRA } from "@/lib/ganor"
 import { redirect } from "next/navigation"
 import { headers } from "next/headers"
 import { getUserId } from "@/lib/supabase/server"
-import { CATEGORIES, lagosLocalToIso, slugify } from "@/lib/ganor"
+import { CATEGORIES, lagosLocalToIso, normalizeCity, slugify } from "@/lib/ganor"
 import { isOwnImage, objectPath, type Bucket } from "@/lib/storage"
 
 export type FormState = { status: "idle" | "ok" | "error"; message?: string; fields?: Record<string, string> }
@@ -24,7 +24,7 @@ function readEvent(fd: FormData) {
   const fields = {
     title: str(fd, "title"),
     category: str(fd, "category"),
-    city: str(fd, "city"),
+    city: normalizeCity(str(fd, "city")),
     venue_name: str(fd, "venue_name"),
     venue_address: str(fd, "venue_address"),
     starts_at: str(fd, "starts_at"),

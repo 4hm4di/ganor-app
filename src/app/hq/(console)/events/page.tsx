@@ -23,7 +23,7 @@ export default async function AdminEvents({ searchParams }: { searchParams: Prom
   const { supabase, me } = await requireHqPage("events")
   let query = supabase
     .from("events")
-    .select("id, title, slug, city, starts_at, ends_at, status, created_at, profiles(display_name), ticket_types(quantity, sold, on_sale), event_hq_notes(note, created_at)")
+    .select("id, title, slug, city, starts_at, ends_at, status, visibility, created_at, profiles(display_name), ticket_types(quantity, sold, on_sale), event_hq_notes(note, created_at)")
     .order("starts_at", { ascending: false })
     .limit(500)
   if (q.trim()) query = query.ilike("title", `%${q.trim()}%`)
@@ -41,7 +41,7 @@ export default async function AdminEvents({ searchParams }: { searchParams: Prom
         </select>
         <button className="btn btn--primary btn--sm btn--plain">Filter</button>
       </form>
-      <p className="small muted">{events.length} events</p>
+      <p className="small muted">{events.length} {events.length === 1 ? "event" : "events"}</p>
       <div className="alist">
         {events.map((e) => {
           const sold = e.ticket_types.reduce((n, t) => n + t.sold, 0)
@@ -50,7 +50,7 @@ export default async function AdminEvents({ searchParams }: { searchParams: Prom
             <article key={e.id} className="card arow">
               <span className={`arow__ic${e.phase === "live" ? " arow__ic--live" : e.phase === "cancelled" ? " arow__ic--bad" : ""}`} aria-hidden="true"><Icon name={e.phase === "live" ? "scan" : e.phase === "ended" ? "check-circle" : e.phase === "cancelled" ? "close-circle" : "calendar"} size={20} /></span>
               <div className="arow__main">
-                <b>{e.title} <PhasePill phase={e.phase} /></b>
+                <b>{e.title} <PhasePill phase={e.phase} />{e.visibility === "private" && <span className="pill pill--draft"><Icon name="lock" size={12} />Private</span>}</b>
                 <small>{formatDate(e.starts_at)} · {formatTime(e.starts_at)} · {e.city} · by {(e.profiles as unknown as { display_name: string } | null)?.display_name}</small>
                 <small>{sold.toLocaleString("en-NG")} of {total.toLocaleString("en-NG")} tickets sold · <Link href={`/e/${e.slug}`}>public page</Link></small>
                 {e.status === "cancelled" && e.event_hq_notes && <small className="arow__note"><Icon name="warning" size={14} />Cancelled by HQ: {(e.event_hq_notes as unknown as { note: string }).note}</small>}

@@ -52,7 +52,7 @@ export default async function AdminOverview() {
   const tiles = [
     { label: "Hosts", value: v.hosts ?? 0, sub: `${v.new_hosts_7d ?? 0} new this week`, icon: "user", href: "/hq/hosts", tone: "indigo" },
     { label: "On sale and live", value: counts.live + counts.upcoming + counts.soldout, sub: `${counts.live} happening now · ${counts.draft} drafts`, icon: "calendar", href: "/hq/events", tone: "green" },
-    { label: "Tickets sold", value: v.tickets_sold ?? 0, sub: `${v.paid_orders ?? 0} orders · ${v.refunds ?? 0} refunds`, icon: "ticket", tone: "marigold" },
+    { label: "Tickets sold", value: v.tickets_sold ?? 0, sub: `${(v.paid_orders ?? 0).toLocaleString("en-NG")} orders · ${(v.refunds ?? 0).toLocaleString("en-NG")} refunds`, icon: "ticket", tone: "marigold" },
     { label: "Gross sales", value: Math.round((v.gross_kobo ?? 0) / 100), sub: "Before fees and refunds", icon: "wallet", tone: "indigo", naira: true },
     { label: "Gate accounts", value: v.gate_accounts ?? 0, sub: "Active check-in logins", icon: "qr-code", tone: "ink" },
     RATINGS_ENABLED

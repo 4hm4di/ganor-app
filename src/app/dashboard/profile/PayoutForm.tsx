@@ -106,7 +106,7 @@ export function PayoutForm({ banks, autoName, current, defaultName, defaultEmail
           </label>
 
           <div className="field">
-            <span className="field__label">Account name</span>
+            <span className="field__label" id="acct-name-l">Account name</span>
             {look === "idle" && <p className="acctname acctname--idle">Enter the account number and pick the bank. The name on the account fills in from your bank.</p>}
             {look === "checking" && <p className="acctname acctname--idle" role="status"><Loader size={18} />Checking with {bankLabel}…</p>}
             {res?.status === "found" && (
@@ -119,7 +119,7 @@ export function PayoutForm({ banks, autoName, current, defaultName, defaultEmail
             {res?.status === "notfound" && <p className="acctname acctname--bad" role="alert"><Icon name="warning" size={18} />{res.bank} has no account with that number. Check the number and the bank.</p>}
             {manual && (
               <>
-                <input name="account_name" required maxLength={100} autoComplete="off" defaultValue={v.account_name ?? ""} placeholder="Exactly as your bank shows it" />
+                <input name="account_name" required maxLength={100} autoComplete="off" defaultValue={v.account_name ?? ""} placeholder="Exactly as your bank shows it" aria-labelledby="acct-name-l" />
                 <span className="field__hint">{look === "limited" ? "Too many checks for now, so type it. Ganor confirms it with your bank before paid tickets go on sale." : "Type it exactly as your bank shows it. Ganor confirms it before paid tickets go on sale."}</span>
               </>
             )}

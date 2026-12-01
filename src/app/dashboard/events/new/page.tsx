@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "New event" }
 
 export default async function NewEvent({ searchParams }: { searchParams: Promise<{ kind?: string; plan?: string }> }) {
   const { kind, plan: planId } = await searchParams
-  if (kind !== "rsvp" && kind !== "paid") return <div className="wrap--narrow" style={{ minHeight: "50vh" }}><ChooseKind /></div>
+  if (kind !== "rsvp" && kind !== "paid") return <div className="wrap--narrow" style={{ minHeight: "50vh" }}><h1 className="sr-only">New event</h1><ChooseKind /></div>
   const rsvp = kind === "rsvp"
   const plan = planById(planId)
   let allowance: FreeAllowance | null = null

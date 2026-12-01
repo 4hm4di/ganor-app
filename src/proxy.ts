@@ -3,8 +3,12 @@ import { NextResponse, type NextRequest } from "next/server"
 import { ACTIVE_COOKIE, IDLE_MINUTES, sessionOnly } from "@/lib/session"
 import { isAiBot } from "@/lib/bots"
 import { AREA_HEADER, HQ_COOKIE, activeCookieFor, areaFor, cookieOptionsFor } from "@/lib/supabase/area"
+import { MISSING_HEADER } from "@/lib/missing"
 
 const LIVE_COOKIE = "ganor_live"
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const missingKind = (path: string) =>
+  /^\/e\/[^/]+\/?$/.test(path) ? "event" : /^\/t\/[^/]+\/?$/.test(path) ? "ticket" : /^\/dashboard\/events\/[^/]+\/?$/.test(path) ? "host-event" : ""
 const OLD_HOST = "ganor-app.vercel.app"
 const APP_ORIGIN = "https://app.ganor.ng"
 
@@ -23,6 +27,8 @@ export async function proxy(request: NextRequest) {
   // Host and HQ sign-ins live in separate cookies; tell the page which one this request uses.
   const area = areaFor(request.nextUrl.pathname, request.nextUrl.searchParams)
   request.headers.set(AREA_HEADER, area)
+  const kind = missingKind(request.nextUrl.pathname)
+  if (kind) request.headers.set(MISSING_HEADER, kind)
   const ACTIVE = activeCookieFor(ACTIVE_COOKIE, area)
   const hadHqSession = area === "hq" && request.cookies.getAll().some((c) => c.name.startsWith(HQ_COOKIE))
 
@@ -117,7 +123,35 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url)
   }
 
+  // A missing event, ticket or host event answers 404 here, before the page starts streaming
+  // (a streamed page can only answer 200). One indexed yes/no lookup, under the same access rules
+  // as the page; if the lookup itself fails, the page decides as before.
+  if (kind && await isMissing(supabase, kind, path)) {
+    const gone = NextResponse.rewrite(new URL("/__missing", request.url), { request })
+    response.cookies.getAll().forEach((c) => gone.cookies.set(c))
+    return gone
+  }
+
   return response
+}
+
+async function isMissing(supabase: ReturnType<typeof createServerClient>, kind: string, path: string) {
+  const key = decodeURIComponent(path.replace(/\/$/, "").split("/").pop() ?? "")
+  if (kind === "event") {
+    const { data, error } = await supabase.from("events").select("id").eq("slug", key).setHeader("x-ganor-event", key).maybeSingle()
+    return !error && !data
+  }
+  if (kind === "ticket") {
+    if (!/^[0-9a-f]{32}$/.test(key)) return true
+    const { data, error } = await supabase.rpc("ticket_link_exists", { p_token: key })
+    return !error && data === false
+  }
+  if (kind === "host-event" && key !== "new") {
+    if (!UUID.test(key)) return true
+    const { data, error } = await supabase.from("events").select("id").eq("id", key).maybeSingle()
+    return !error && !data
+  }
+  return false
 }
 
 export const config = {

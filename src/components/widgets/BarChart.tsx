@@ -14,25 +14,37 @@ export function BarChart({ points, unit, color = "var(--chart-bar)" }: { points:
   const max = Math.max(1, ...points.map((p) => p.value))
   const ticks = [max, Math.round(max / 2), 0]
   const h = hover === null ? null : points[hover]
+  // The day under the finger or pointer, from its x position across the plot.
+  const pick = (e: React.PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    if (!r.width || !points.length) return
+    setHover(Math.max(0, Math.min(points.length - 1, Math.floor(((e.clientX - r.left) / r.width) * points.length))))
+  }
   return (
     // Gaps shrink as the number of days grows, so 90 bars still fit a phone-width card.
     <div className="bars" onMouseLeave={() => setHover(null)} style={{ "--gap": points.length > 60 ? "1px" : points.length > 20 ? "2px" : "4px" } as React.CSSProperties}>
       <div className="bars__grid" aria-hidden="true">
         {ticks.map((t, i) => <span key={i} style={{ top: `${(i / (ticks.length - 1)) * 100}%` }}><em>{compact(t)}</em></span>)}
       </div>
-      <div className="bars__plot" role="img" aria-label={`${unit} per day: ${points.map((p) => `${p.label} ${p.value}`).join(", ")}`}>
+      {/* One spoken summary for the whole chart; the bars are for pointer and touch only, so they
+          stay out of the Tab order (a 90-day chart would otherwise be 90 Tab stops). Touch: tap or
+          slide a finger across the chart to read any day, however thin its bar. */}
+      <div
+        className="bars__plot"
+        role="img"
+        aria-label={`${unit} per day: ${points.map((p) => `${p.label} ${p.value}`).join(", ")}`}
+        onPointerMove={(e) => { if (e.pointerType !== "mouse") pick(e) }}
+        onPointerDown={pick}
+      >
         {points.map((p, i) => (
-          <button
+          <span
             key={i}
-            type="button"
             className={`bars__col${hover === i ? " is-on" : ""}`}
             onMouseEnter={() => setHover(i)}
-            onFocus={() => setHover(i)}
-            onClick={() => setHover(i)}
-            aria-label={`${p.label}: ${p.value} ${unit}`}
+            aria-hidden="true"
           >
             <i style={{ "--h": p.value / max, "--d": `${Math.round((i * 600) / Math.max(points.length, 20))}ms`, background: color } as React.CSSProperties} />
-          </button>
+          </span>
         ))}
         {h && hover !== null && (
           <div className="bars__tip" style={{ left: `clamp(48px, ${((hover + 0.5) / points.length) * 100}%, calc(100% - 48px))` }} role="status">

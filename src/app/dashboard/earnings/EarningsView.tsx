@@ -26,7 +26,7 @@ export function EarningsView({ e, account, plans }: { e: Earnings; account: Wall
 
   const tiles = [
     { label: "Paid tickets", value: e.tickets, naira: false, icon: "ticket", tone: "ink", sub: "Sold for money, all time" },
-    { label: "Ganor fees", value: Math.round(e.fees / 100), naira: true, icon: "percent", tone: "ink", sub: "6% + ₦100 per paid ticket" },
+    { label: "Ganor fees", value: Math.round(e.fees / 100), naira: true, icon: "percent", tone: "ink", sub: "6% + ₦100 per ticket, gateway included" },
     { label: "Refunded", value: Math.round(e.refunded / 100), naira: true, icon: "receipt", tone: e.refunded ? "danger" : "ink", sub: e.refunded ? "Taken off your take-home" : "No refunds" },
   ]
   const sales = paidSalesState(account)
