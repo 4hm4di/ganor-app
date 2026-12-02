@@ -52,7 +52,7 @@ export function PasswordField({
       {meter && (
         <span className={`pwm pwm--${score}`} id={`${id}-m`} aria-live="polite">
           <span className="pwm__bars" aria-hidden="true"><i /><i /><i /><i /></span>
-          <span className="pwm__t">{pw ? `${LABELS[score]}${score < 3 ? " · use 12+ characters with numbers and a symbol" : ""}` : `Use at least ${minLength ?? 8} characters. Longer is stronger.`}</span>
+          <span className="pwm__t">{pw ? `${LABELS[score]}${score < 3 ? " · use 12+ characters with numbers and a symbol" : ""}` : `Use at least ${minLength ?? 8} characters, with letters and numbers. Longer is stronger.`}</span>
         </span>
       )}
     </div>

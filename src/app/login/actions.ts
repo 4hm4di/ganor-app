@@ -18,7 +18,9 @@ function friendly(message: string) {
   if (/email not confirmed/i.test(message)) return "Confirm your email first. We sent you a link when you created your account."
   if (/already registered|already been registered|user already exists/i.test(message)) return "There's already an account with that email. Sign in instead."
   if (/rate|seconds|too many/i.test(message)) return "Too many tries just now. Wait a minute and try again."
-  if (/weak|pwned|leaked/i.test(message)) return "Choose a stronger password. That one has appeared in a data leak."
+  if (/pwned|leaked/i.test(message)) return "Choose a stronger password. That one has appeared in a data leak."
+  // Supabase's own rule (Authentication > Email): at least 8 characters, letters and digits.
+  if (/weak|should contain|at least one character|should be at least/i.test(message)) return `Use at least ${PASSWORD_MIN} characters with letters and numbers.`
   return "Something went wrong. Try again in a moment."
 }
 
@@ -128,6 +130,7 @@ export async function setNewPassword(_prev: AuthState, fd: FormData): Promise<Au
   const password = String(fd.get("password") ?? "")
   const confirm = String(fd.get("confirm") ?? "")
   if (password.length < PASSWORD_MIN) return { status: "error", message: `Use at least ${PASSWORD_MIN} characters.` }
+  if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) return { status: "error", message: "Use letters and numbers in your password." }
   if (password !== confirm) return { status: "error", message: "The two passwords don't match." }
   if (await isLeakedPassword(password)) return { status: "error", message: LEAKED_PASSWORD }
   const supabase = await createClient()

@@ -15,7 +15,7 @@ export default async function ResetPassword() {
         <div>
           <span className="kicker">For hosts</span>
           <h1 style={{ marginTop: 10 }}>Choose a new password</h1>
-          <p className="muted">Use at least 8 characters.</p>
+          <p className="muted">Use at least 8 characters, with letters and numbers.</p>
         </div>
       </div>
       <div className="card"><ResetForm /></div>
