@@ -13,5 +13,7 @@ export function areaFor(path: string, search: URLSearchParams): Area {
   return "host"
 }
 
-export const cookieOptionsFor = (area: Area) => (area === "hq" ? { name: HQ_COOKIE } : undefined)
+// Sign-in cookies are sent only over HTTPS in production (local development runs on plain http).
+const SECURE = process.env.NODE_ENV === "production"
+export const cookieOptionsFor = (area: Area) => (area === "hq" ? { name: HQ_COOKIE, secure: SECURE } : { secure: SECURE })
 export const activeCookieFor = (base: string, area: Area) => (area === "hq" ? `${base}_hq` : base)

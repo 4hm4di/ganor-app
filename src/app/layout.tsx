@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next"
 import localFont from "next/font/local"
+import { headers } from "next/headers"
+import { NONCE_HEADER } from "@/lib/csp"
 import { Header } from "@/components/Header"
 import { Motion } from "@/components/Motion"
 import { Toaster } from "@/components/Toaster"
@@ -43,14 +45,16 @@ export const viewport: Viewport = {
 
 const THEME_SCRIPT = `(function(){try{var d=document.documentElement,m=matchMedia('(prefers-color-scheme: dark)');function t(){var c=document.cookie.match(/(?:^|; )ganor_theme=(system|light|dark)/);return c?c[1]:'system'}function a(){var v=t();d.classList.toggle('theme-dark',v==='dark'||(v==='system'&&m.matches))}a();m.addEventListener('change',a)}catch(e){}})()`
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  // The proxy's per-request nonce: the Content Security Policy only runs scripts that carry it.
+  const nonce = (await headers()).get(NONCE_HEADER) ?? undefined
   return (
     <html lang="en" className={`${inter.variable} ${ganorSora.variable}`} suppressHydrationWarning>
       <head>
         {/* Motion styles apply only once JS runs, so content never stays hidden without it. */}
-        <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js')" }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js')" }} />
         {/* Theme before first paint: ganor_theme cookie (system by default) + the device setting. */}
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body>
         <a className="skip" href="#main">Skip to content</a>

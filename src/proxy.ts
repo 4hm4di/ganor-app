@@ -4,6 +4,7 @@ import { ACTIVE_COOKIE, IDLE_MINUTES, sessionOnly } from "@/lib/session"
 import { isAiBot } from "@/lib/bots"
 import { AREA_HEADER, HQ_COOKIE, activeCookieFor, areaFor, cookieOptionsFor } from "@/lib/supabase/area"
 import { MISSING_HEADER } from "@/lib/missing"
+import { NONCE_HEADER, newNonce, pageCsp } from "@/lib/csp"
 
 const LIVE_COOKIE = "ganor_live"
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -11,6 +12,7 @@ const missingKind = (path: string) =>
   /^\/e\/[^/]+\/?$/.test(path) ? "event" : /^\/t\/[^/]+\/?$/.test(path) ? "ticket" : /^\/dashboard\/events\/[^/]+\/?$/.test(path) ? "host-event" : ""
 const OLD_HOST = "ganor-app.vercel.app"
 const APP_ORIGIN = "https://app.ganor.ng"
+const HQ_MFA_PATH = "/hq/mfa"
 
 // Refreshes the Supabase session cookie on each request and keeps signed-out visitors
 // out of the dashboard. Real access control is in the database (Row Level Security).
@@ -22,7 +24,18 @@ export async function proxy(request: NextRequest) {
   }
   // AI crawlers and bulk scrapers that identify themselves get nothing.
   if (isAiBot(request.headers.get("user-agent"))) return new NextResponse("Not available.", { status: 403, headers: { "X-Robots-Tag": "noai, noimageai" } })
-  if (request.nextUrl.pathname === "/") return NextResponse.next()
+
+  // A fresh script nonce for this page. Next.js reads it from the request's CSP header and puts
+  // it on its own scripts; the browser gets the same policy on the response.
+  const nonce = newNonce()
+  const csp = pageCsp(nonce)
+  request.headers.set(NONCE_HEADER, nonce)
+  request.headers.set("content-security-policy", csp)
+  const withCsp = (res: NextResponse) => {
+    res.headers.set("Content-Security-Policy", csp)
+    return res
+  }
+  if (request.nextUrl.pathname === "/") return withCsp(NextResponse.next({ request }))
 
   // Host and HQ sign-ins live in separate cookies; tell the page which one this request uses.
   const area = areaFor(request.nextUrl.pathname, request.nextUrl.searchParams)
@@ -73,7 +86,7 @@ export async function proxy(request: NextRequest) {
         response.cookies.getAll().forEach((c) => redirect.cookies.set(c))
         return redirect
       }
-      return response
+      return withCsp(response)
     }
     response.cookies.set(ACTIVE, "1", { httpOnly: true, sameSite: "lax", secure: request.nextUrl.protocol === "https:", path: "/", maxAge: IDLE_MINUTES * 60 })
   }
@@ -116,6 +129,17 @@ export async function proxy(request: NextRequest) {
     return redirect
   }
 
+  // HQ needs two-step sign-in. Only staff hold an HQ session, and one that hasn't passed the
+  // authenticator code (aal1) can reach nothing but the code screen. The database checks the same.
+  if (signedIn && area === "hq" && path.startsWith("/hq") && path !== "/hq/login" && path !== HQ_MFA_PATH && data?.claims?.aal !== "aal2") {
+    const url = request.nextUrl.clone()
+    url.pathname = HQ_MFA_PATH
+    url.search = ""
+    const redirect = NextResponse.redirect(url)
+    response.cookies.getAll().forEach((c) => redirect.cookies.set(c))
+    return redirect
+  }
+
   if (!signedIn && path.startsWith("/dashboard")) {
     const url = request.nextUrl.clone()
     url.pathname = "/login"
@@ -129,10 +153,10 @@ export async function proxy(request: NextRequest) {
   if (kind && await isMissing(supabase, kind, path)) {
     const gone = NextResponse.rewrite(new URL("/__missing", request.url), { request })
     response.cookies.getAll().forEach((c) => gone.cookies.set(c))
-    return gone
+    return withCsp(gone)
   }
 
-  return response
+  return withCsp(response)
 }
 
 async function isMissing(supabase: ReturnType<typeof createServerClient>, kind: string, path: string) {

@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation"
+import { notFound, redirect } from "next/navigation"
 import { getHq, roleLabel, roleIcon } from "@/lib/hq"
 import { Icon } from "@/components/Icon"
 
@@ -6,6 +6,7 @@ import { Icon } from "@/components/Icon"
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const { me } = await getHq()
   if (!me) notFound() // signed-out or not staff: plain 404, no redirect that would reveal this area
+  if (me.mfa && me.mfa !== "ok") redirect("/hq/mfa") // staff, but this session hasn't passed two-step sign-in
   return (
     <div className="wrap admin">
       <div className="admin__top">

@@ -207,7 +207,7 @@ export type Database = {
         ]
       }
       host_staff: {
-        Row: { active: boolean; created_at: string; display_name: string; host_id: string; id: string; last_login_at: string | null; locked_until: string | null; updated_at: string; username: string }
+        Row: { active: boolean; created_at: string; display_name: string; host_id: string; id: string; last_login_at: string | null; locked_until: string | null; failed_attempts: number; updated_at: string; username: string }
         Insert: never
         Update: never
         Relationships: []
@@ -296,7 +296,9 @@ export type Database = {
       host_update_staff: { Args: { p_staff: string; p_display_name: string; p_active: boolean; p_event_ids: string[] }; Returns: undefined }
       host_set_staff_password: { Args: { p_staff: string; p_password: string }; Returns: undefined }
       host_delete_staff: { Args: { p_staff: string }; Returns: undefined }
-      staff_login: { Args: { p_username: string; p_password: string }; Returns: Json }
+      staff_login: { Args: { p_username: string; p_password: string; p_key: string; p_net: string }; Returns: Json }
+      host_unlock_staff: { Args: { p_staff: string }; Returns: undefined }
+      paystack_charge_success: { Args: { p_key: string; p_reference: string; p_amount_kobo: number; p_currency: string }; Returns: string }
       staff_logout: { Args: { p_token: string }; Returns: undefined }
       staff_session: { Args: { p_token: string }; Returns: Json }
       check_in_ticket: { Args: { p_event: string; p_code: string; p_staff_token?: string }; Returns: Json }
@@ -307,17 +309,18 @@ export type Database = {
       admin_daily: { Args: { p_days?: number }; Returns: { day: string; hosts: number; events: number; tickets: number; checkins: number }[] }
       admin_hosts: {
         Args: Record<string, never>
-        Returns: { id: string; display_name: string; email: string | null; joined_at: string; last_sign_in_at: string | null; events: number; published: number; tickets_sold: number; gate_accounts: number; suspended: boolean; suspend_reason: string | null; is_staff: boolean }[]
+        Returns: { id: string; display_name: string; email: string | null; joined_at: string; last_sign_in_at: string | null; events: number; published: number; tickets_sold: number; gate_accounts: number; suspended: boolean; suspend_reason: string | null; is_staff: boolean; terms_version: string | null }[]
       }
       admin_set_suspension: { Args: { p_host: string; p_suspend: boolean; p_reason?: string }; Returns: undefined }
       admin_set_event_status: { Args: { p_event: string; p_status: string; p_note?: string }; Returns: undefined }
       admin_set_staff_role: { Args: { p_email: string; p_grant: boolean; p_role?: string }; Returns: undefined }
       hq_me: { Args: Record<string, never>; Returns: Json }
-      hq_members: { Args: Record<string, never>; Returns: { user_id: string; display_name: string | null; username: string | null; email: string | null; role: string; active: boolean; created_at: string; last_sign_in_at: string | null; is_self: boolean; login_kind: string }[] }
+      hq_members: { Args: Record<string, never>; Returns: { user_id: string; display_name: string | null; username: string | null; email: string | null; role: string; active: boolean; created_at: string; last_sign_in_at: string | null; is_self: boolean; login_kind: string; two_step: boolean }[] }
       hq_create_member: { Args: { p_username: string; p_display_name: string; p_role: string; p_password: string }; Returns: string }
       hq_update_member: { Args: { p_user: string; p_role: string; p_active: boolean }; Returns: undefined }
       hq_set_member_password: { Args: { p_user: string; p_password: string }; Returns: undefined }
       hq_remove_member: { Args: { p_user: string }; Returns: undefined }
+      hq_reset_member_two_step: { Args: { p_user: string }; Returns: undefined }
       admin_payouts: { Args: Record<string, never>; Returns: { host_id: string; host_name: string; account_type: string | null; business_name: string | null; bank_name: string | null; account_number: string | null; account_name: string | null; settlement_email: string | null; settlement_phone: string | null; status: string; status_note: string | null; updated_at: string | null; paid_events: number; gross_kobo: number; tickets_sold: number }[] }
       admin_set_payout_status: { Args: { p_host: string; p_status: string; p_note?: string }; Returns: undefined }
       admin_rsvp_plans: { Args: Record<string, never>; Returns: { event_id: string; title: string; host_name: string; plan: string; paid_at: string | null; starts_at: string; status: string; created_at: string }[] }

@@ -31,9 +31,6 @@ export async function siteOrigin() {
   return process.env.NEXT_PUBLIC_SITE_URL && !host ? process.env.NEXT_PUBLIC_SITE_URL : `${proto}://${host}`
 }
 
-export function safeNext(next: unknown, fallback = "/dashboard") {
-  const n = typeof next === "string" ? next : ""
-  return n.startsWith("/") && !n.startsWith("//") ? n : fallback
-}
+export { safeNext } from "./safe-next"
 
 export const PASSWORD_MIN = 8

@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation"
 import { createClient, getUserId } from "@/lib/supabase/server"
 import { clearGateToken, gateToken, setGateToken, type CheckInResult } from "@/lib/gate"
+import { netKey, rsvpKey } from "@/lib/rsvp-guard"
 
 export type GateLoginState = { error?: string; username?: string }
 
@@ -11,12 +12,15 @@ export async function gateLogin(_prev: GateLoginState, fd: FormData): Promise<Ga
   const password = String(fd.get("password") ?? "")
   if (!username || !password) return { error: "Enter your username and password.", username }
   const supabase = await createClient()
-  const { data, error } = await supabase.rpc("staff_login", { p_username: username, p_password: password })
+  // The server key and a hashed network key: wrong passwords pause sign-in per network, so a
+  // stranger guessing from elsewhere can't lock the gate team out.
+  const { data, error } = await supabase.rpc("staff_login", { p_username: username, p_password: password, p_key: rsvpKey(), p_net: await netKey() })
   const res = data as { ok: boolean; error?: string; token?: string; expires_at?: string } | null
   if (error || !res) return { error: "Couldn't sign in. Check your connection and try again.", username }
   if (!res.ok) {
     const msg =
-      res.error === "locked" ? "Too many wrong tries. This account is locked for 15 minutes; your host can reset the password."
+      res.error === "paused" ? "Too many wrong tries from this network. Wait 15 minutes, or ask your host to unlock this login from Gate team."
+      : res.error === "locked" ? "This login is locked after many wrong tries. Ask your host to unlock it from Gate team."
       : res.error === "inactive" ? "This gate account is switched off. Ask your host to switch it back on."
       : "Wrong username or password."
     return { error: msg, username }

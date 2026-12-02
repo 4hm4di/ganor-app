@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import { requireHqPage, HQ_ROLES, roleLabel, roleIcon } from "@/lib/hq"
 import { formatDate, formatTime } from "@/lib/ganor"
 import { ConfirmButton } from "@/components/ConfirmButton"
-import { removeMember } from "../actions"
+import { removeMember, resetMemberTwoStep } from "../actions"
 import { Icon } from "@/components/Icon"
 import { AddEmailMemberForm, CreateMemberForm, MemberRow } from "./TeamForms"
 
@@ -43,9 +43,16 @@ export default async function HqTeam() {
                   <small>
                     {m.username ? <>Username <code>{m.username}</code></> : <>{m.email ?? "Email login"}{m.login_kind === "hq" ? " · HQ only" : " · also a host"}</>}
                     {" · "}{m.last_sign_in_at ? `last in ${formatDate(m.last_sign_in_at, { day: "numeric", month: "short" })} ${formatTime(m.last_sign_in_at)}` : "never signed in"}
+                    {" · "}{m.two_step ? "two-step on" : "two-step not set up yet"}
                   </small>
                 </div>
                 {owner && m.role !== "owner" && <MemberRow m={m} />}
+                {owner && m.role !== "owner" && m.two_step && (
+                  <form action={resetMemberTwoStep}>
+                    <input type="hidden" name="user_id" value={m.user_id} />
+                    <ConfirmButton className="btn btn--ghost btn--xs btn--plain" confirmText="Tap again to reset two-step" pendingText="Resetting…">Reset two-step</ConfirmButton>
+                  </form>
+                )}
                 {owner && m.role !== "owner" && (
                   <form action={removeMember}>
                     <input type="hidden" name="user_id" value={m.user_id} />

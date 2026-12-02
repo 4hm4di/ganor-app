@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { flash, report, dbMessage } from "@/lib/flash"
 import { getUserId } from "@/lib/supabase/server"
+import { LEAKED_PASSWORD, isLeakedPassword } from "@/lib/pwned"
 
 export type AdminState = { status: "idle" | "ok" | "error"; message?: string; created?: { name: string; username: string; password: string } }
 
@@ -49,6 +50,7 @@ export async function createMember(_prev: AdminState, fd: FormData): Promise<Adm
   const username = String(fd.get("username") ?? "").trim().toLowerCase()
   const password = String(fd.get("password") ?? "")
   if (password !== String(fd.get("confirm") ?? "")) return report({ status: "error", message: "The two passwords don't match." })
+  if (await isLeakedPassword(password)) return report({ status: "error", message: LEAKED_PASSWORD })
   const { error } = await supabase.rpc("hq_create_member", { p_username: username, p_display_name: String(fd.get("display_name") ?? ""), p_role: String(fd.get("role") ?? ""), p_password: password })
   if (error) return report({ status: "error", message: error.message })
   revalidatePath("/hq/staff")
@@ -68,6 +70,7 @@ export async function resetMemberPassword(_prev: AdminState, fd: FormData): Prom
   const supabase = await db()
   if (!supabase) return report({ status: "error", message: "Sign in again." })
   const password = String(fd.get("password") ?? "")
+  if (await isLeakedPassword(password)) return report({ status: "error", message: LEAKED_PASSWORD })
   const { error } = await supabase.rpc("hq_set_member_password", { p_user: String(fd.get("user_id")), p_password: password })
   if (error) return report({ status: "error", message: error.message })
   return report({ status: "ok", message: "Password set. They've been signed out everywhere.", created: { name: String(fd.get("name") ?? "HQ member"), username: String(fd.get("login") ?? ""), password } })
@@ -78,6 +81,15 @@ export async function removeMember(fd: FormData) {
   if (!supabase) return
   const { error } = await supabase.rpc("hq_remove_member", { p_user: String(fd.get("user_id")) })
   await flash(error ? "error" : "ok", error ? dbMessage(error, "We couldn't remove that member.") : "Removed from the HQ team.")
+  revalidatePath("/hq/staff")
+}
+
+// Owner only: the member sets up their authenticator app again at their next sign-in (and is signed out now).
+export async function resetMemberTwoStep(fd: FormData) {
+  const supabase = await db()
+  if (!supabase) return
+  const { error } = await supabase.rpc("hq_reset_member_two_step", { p_user: String(fd.get("user_id")) })
+  await flash(error ? "error" : "ok", error ? dbMessage(error, "We couldn't reset two-step sign-in.") : "Two-step sign-in reset. They'll set up their authenticator app at their next sign-in.")
   revalidatePath("/hq/staff")
 }
 
@@ -126,6 +138,7 @@ export async function changeMyPassword(_prev: AdminState, fd: FormData): Promise
   const password = String(fd.get("password") ?? "")
   if (password !== String(fd.get("confirm") ?? "")) return report({ status: "error", message: "The two passwords don't match." })
   if (password.length < 10 || !/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) return report({ status: "error", message: "Use at least 10 characters with letters and numbers." })
+  if (await isLeakedPassword(password)) return report({ status: "error", message: LEAKED_PASSWORD })
   const { error } = await supabase.auth.updateUser({ password })
   if (error) return report({ status: "error", message: /same|different/i.test(error.message) ? "Choose a password you haven't used here before." : /reauth|recent/i.test(error.message) ? "For safety, sign out and back in, then change it straight away." : "We couldn't change it. Try again." })
   return report({ status: "ok", message: "Password changed." })

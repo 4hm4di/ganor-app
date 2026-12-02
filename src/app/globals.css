@@ -1386,6 +1386,8 @@ html { scroll-padding-top: calc(76px + env(safe-area-inset-top)); }
 .staffcard__share { display: flex; flex-wrap: wrap; gap: 8px; }
 .staffcard__share .btn { flex: 1 1 180px; }
 .staffcard__note { margin: -6px 0 0; font: 500 12px/17px var(--ganor-font-body); color: var(--ganor-muted); }
+.staffcard__unlock { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--ganor-danger) 9%, transparent); }
+.staffcard__unlock p { margin: 0; flex: 1 1 180px; }
 .staffcard__tabs { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; border-top: 1px solid var(--ganor-line); }
 .staffcard__del { margin-left: auto; display: flex; }
 .staffcard__tab { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--ganor-sand); color: var(--text); font: 600 13px/1 var(--ganor-font-body); cursor: pointer; transition: background-color 140ms ease, transform 120ms var(--ganor-ease-out); }

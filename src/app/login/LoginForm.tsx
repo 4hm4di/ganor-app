@@ -65,7 +65,7 @@ export function LoginForm({ mode, next, providers, error }: { mode: Mode; next: 
   if (link.status === "sent") {
     return (
       <div className="alert alert--ok" role="status"><Icon name="mail" />
-        <span>Check <b>{link.email}</b> for a sign-in link from Ganor. Open it on this device. It works once and expires in an hour.</span>
+        <span>If <b>{link.email}</b> has a Ganor account, we&rsquo;ve sent it a sign-in link. Open it on this device. It works once and expires in an hour. New to Ganor? Create an account instead.</span>
       </div>
     )
   }

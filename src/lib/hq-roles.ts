@@ -4,6 +4,8 @@ export type HqMe = {
   role: HqRole
   username: string | null
   display_name: string | null
+  // Two-step sign-in for this session: ok (passed), verify (has an authenticator app, must enter a code), setup (no app yet).
+  mfa?: "ok" | "verify" | "setup"
   can: { moderate: boolean; audit: boolean; contacts: boolean; finance: boolean; team: boolean }
 }
 

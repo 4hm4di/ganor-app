@@ -6,6 +6,7 @@ import { flash } from "@/lib/flash"
 import { landingFor } from "@/lib/onboarding"
 import { createClient } from "@/lib/supabase/server"
 import { PASSWORD_MIN, PROVIDERS, safeNext, siteOrigin, type ProviderId } from "@/lib/auth"
+import { LEAKED_PASSWORD, isLeakedPassword } from "@/lib/pwned"
 
 export type AuthState = { status: "idle" | "sent" | "confirm" | "exists" | "error"; message?: string; email?: string }
 
@@ -51,6 +52,7 @@ export async function signUpWithPassword(_prev: AuthState, fd: FormData): Promis
   if (!EMAIL_RE.test(email)) return { status: "error", message: "Enter a valid email address.", email }
   if (password.length < PASSWORD_MIN) return { status: "error", message: `Use at least ${PASSWORD_MIN} characters for your password.`, email }
   if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) return { status: "error", message: "Use letters and numbers in your password.", email }
+  if (await isLeakedPassword(password)) return { status: "error", message: LEAKED_PASSWORD, email }
 
   const supabase = await createClient()
   const origin = await siteOrigin()
@@ -80,9 +82,11 @@ export async function sendLoginLink(_prev: AuthState, fd: FormData): Promise<Aut
   const origin = await siteOrigin()
   const { error } = await supabase.auth.signInWithOtp({
     email,
-    options: { shouldCreateUser: true, emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(next)}` },
+    // Signs in existing accounts only: new accounts come from sign-up, where the Terms are agreed.
+    options: { shouldCreateUser: false, emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(next)}` },
   })
-  if (error) return { status: "error", message: friendly(error.message), email }
+  // An unknown email gets the same answer as a known one, so the form doesn't reveal who has an account.
+  if (error && !/signups? not allowed|otp_disabled|not found/i.test(error.message)) return { status: "error", message: friendly(error.message), email }
   return { status: "sent", email }
 }
 
@@ -125,6 +129,7 @@ export async function setNewPassword(_prev: AuthState, fd: FormData): Promise<Au
   const confirm = String(fd.get("confirm") ?? "")
   if (password.length < PASSWORD_MIN) return { status: "error", message: `Use at least ${PASSWORD_MIN} characters.` }
   if (password !== confirm) return { status: "error", message: "The two passwords don't match." }
+  if (await isLeakedPassword(password)) return { status: "error", message: LEAKED_PASSWORD }
   const supabase = await createClient()
   const { data } = await supabase.auth.getClaims()
   if (!data?.claims?.sub) return { status: "error", message: "Your reset link has expired. Request a new one." }

@@ -1,30 +1,10 @@
 import type { NextConfig } from "next"
+import { FILE_CSP } from "./src/lib/csp"
 
-const SUPABASE = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "https://*.supabase.co"
-const SUPABASE_WS = SUPABASE.replace(/^https:/, "wss:")
-
-// Content Security Policy: the browser only loads code, images and connections from these places.
-// Stops injected scripts from sending data elsewhere, and stops other sites framing Ganor (clickjacking).
-// Paystack is listed ahead of checkout going live.
-const CSP = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://js.paystack.co",
-  "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: ${SUPABASE}`,
-  "font-src 'self' data:",
-  `connect-src 'self' ${SUPABASE} ${SUPABASE_WS} https://formsubmit.co https://*.sibforms.com https://api.paystack.co`,
-  "frame-src https://checkout.paystack.com",
-  "media-src 'self' blob:",
-  "worker-src 'self' blob:",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self' https://formsubmit.co https://*.sibforms.com",
-  "frame-ancestors 'none'",
-  "upgrade-insecure-requests",
-].join("; ")
-
+// Content Security Policy: pages get a per-request nonce policy from the proxy (src/lib/csp.ts).
+// Files served as they are (images, SVGs, fonts) get a no-script policy here.
 const SECURITY_HEADERS = [
-  { key: "Content-Security-Policy", value: CSP },
+  { key: "Content-Security-Policy", value: FILE_CSP },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },

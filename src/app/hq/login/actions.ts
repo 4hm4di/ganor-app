@@ -16,10 +16,11 @@ export async function hqLogin(_prev: HqLoginState, fd: FormData): Promise<HqLogi
   const supabase = await createClient()
   const { error } = await supabase.auth.signInWithPassword({ email: hqLoginEmail(email), password })
   if (error) return { error: "Those details don't work here.", email }
-  const { data: staff } = await supabase.rpc("is_staff")
-  if (!staff) {
+  // Staff check by role, not by HQ rights: those only switch on after the authenticator code.
+  const { data: me } = await supabase.rpc("hq_me")
+  if (!me) {
     await supabase.auth.signOut({ scope: "local" })
     return { error: "Those details don't work here.", email }
   }
-  redirect("/hq")
+  redirect("/hq/mfa")
 }

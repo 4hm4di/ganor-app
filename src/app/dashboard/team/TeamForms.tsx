@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react"
 import { toast } from "@/lib/toast"
-import { createStaff, deleteStaff, resetStaffPassword, updateStaff, type TeamState } from "./actions"
+import { createStaff, deleteStaff, resetStaffPassword, unlockStaff, updateStaff, type TeamState } from "./actions"
 import { SubmitButton } from "@/components/SubmitButton"
 import { ConfirmButton } from "@/components/ConfirmButton"
 import { Icon } from "@/components/Icon"
@@ -15,7 +15,7 @@ export type TeamEvent = {
 }
 // Assigned events that have closed for check-in (ended over 12 hours ago, or cancelled): kept for the record only.
 export type PastCount = number
-type Staff = { id: string; username: string; display_name: string; active: boolean; locked_until: string | null; last_login_at: string | null }
+type Staff = { id: string; username: string; display_name: string; active: boolean; locked_until: string | null; failed_attempts?: number; last_login_at: string | null }
 
 // Easy to read aloud, no look-alike characters.
 function makePassword() {
@@ -80,7 +80,9 @@ export function StaffCard({ staff, assigned, events, gateUrl, past = 0 }: { staf
   const scanNow = mine.filter((e) => !e.draft)
   const waiting = mine.filter((e) => e.draft)
   const first = staff.display_name.split(/\s+/)[0]
-  const status = locked ? { text: "Locked 15 min", cls: "pill--soldout" } : staff.active ? { text: "Active", cls: "pill--published" } : { text: "Switched off", cls: "pill--draft" }
+  // Five wrong passwords pause sign-in from that network; the host can clear it either way.
+  const paused = !locked && (staff.failed_attempts ?? 0) >= 5
+  const status = locked ? { text: "Locked", cls: "pill--soldout" } : paused ? { text: "Paused", cls: "pill--soldout" } : staff.active ? { text: "Active", cls: "pill--published" } : { text: "Switched off", cls: "pill--draft" }
   // Passwords are stored scrambled, so they can't be shown or copied again. The details carry the rest.
   const details = `Ganor gate sign-in for ${staff.display_name}\nLink: ${gateUrl}\nUsername: ${staff.username}\nPassword: the one I gave you (ask me if you've lost it)`
   const tab = (key: "edit" | "password", label: string, icon: string) => (
@@ -121,6 +123,14 @@ export function StaffCard({ staff, assigned, events, gateUrl, past = 0 }: { staf
         <a className="btn btn--ghost btn--xs btn--plain" href={`https://wa.me/?text=${encodeURIComponent(details)}`} target="_blank" rel="noopener noreferrer"><Icon name="whatsapp" size={16} />Send on WhatsApp</a>
       </div>
       <p className="staffcard__note">Copies the link and username. The password is never shown again after you create it; if {first} lost it, set a new one below.</p>
+
+      {(locked || paused) && (
+        <form action={unlockStaff} className="staffcard__unlock">
+          <input type="hidden" name="id" value={staff.id} />
+          <p className="small muted">{locked ? `${first}'s login is locked after many wrong passwords.` : `Sign-in for ${first} is paused after several wrong passwords.`}</p>
+          <SubmitButton size="sm" variant="ghost" arrow={false} pendingText="Unlocking…">Unlock</SubmitButton>
+        </form>
+      )}
 
       <div className="staffcard__tabs">
         {tab("edit", "Edit", "pen")}

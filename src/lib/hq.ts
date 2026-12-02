@@ -1,5 +1,5 @@
 import { cache } from "react"
-import { notFound } from "next/navigation"
+import { notFound, redirect } from "next/navigation"
 import { getUserId } from "@/lib/supabase/server"
 
 export * from "./hq-roles"
@@ -21,6 +21,8 @@ export const getHq = cache(async (): Promise<{ me: HqMe | null; supabase: Awaite
 // Page guard: staff whose role doesn't include this page get a plain 404.
 export async function requireHqPage(page: import("./hq-roles").HqPage) {
   const hq = await getHq()
-  if (!hq.me || !hqAllows(hq.me.role, page)) notFound()
+  if (!hq.me) notFound()
+  if (hq.me.mfa && hq.me.mfa !== "ok") redirect("/hq/mfa")
+  if (!hqAllows(hq.me.role, page)) notFound()
   return hq as { me: HqMe; supabase: typeof hq.supabase }
 }

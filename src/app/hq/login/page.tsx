@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: { absolute: "Ganor" }, robots: { inde
 export default async function HqLogin({ searchParams }: { searchParams: Promise<{ expired?: string; password?: string }> }) {
   const { me } = await getHq()
   const { expired, password } = await searchParams
-  if (me) redirect("/hq")
+  if (me) redirect(me.mfa && me.mfa !== "ok" ? "/hq/mfa" : "/hq")
   return (
     <div className="wrap--narrow" style={{ maxWidth: 440, paddingTop: "clamp(32px, 8vw, 72px)" }}>
       <div className="card stack">
