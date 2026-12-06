@@ -5,18 +5,25 @@ import { createPortal } from "react-dom"
 
 // Crop before upload: drag to position, slider (or pinch / wheel) to zoom, then confirm.
 // Output is drawn to a canvas at the final size, so the uploaded file is exactly what was previewed.
-export function CropDialog({ file, aspect, outWidth, round, onCancel, onConfirm, title = "Crop and position", confirmText = "Use this crop", type = "image/webp" }: {
+export type CropState = { zoom: number; x: number; y: number } // x, y: offset as a fraction of the frame's width and height
+
+export function CropDialog({ file, aspect, outWidth, round, circle, onCancel, onConfirm, title = "Crop and position", hint = "Drag to move. Use the slider or pinch to zoom.", confirmText = "Use this crop", type = "image/webp", initial }: {
   file: File; aspect: number; outWidth: number; round?: boolean
-  onCancel: () => void; onConfirm: (blob: Blob) => void
-  title?: string; confirmText?: string; type?: "image/webp" | "image/png"
+  // Show a circle guide: only what is inside it will be used (the output is still the full square).
+  circle?: boolean
+  onCancel: () => void; onConfirm: (blob: Blob, crop: CropState) => void
+  title?: string; hint?: string; confirmText?: string; type?: "image/webp" | "image/png"
+  // Reopen at an earlier crop (from onConfirm) instead of the full photo.
+  initial?: CropState
 }) {
   const [img, setImg] = useState<HTMLImageElement | null>(null)
   const [src, setSrc] = useState<string | null>(null)
-  const [zoom, setZoom] = useState(1)
+  const [zoom, setZoom] = useState(initial?.zoom ?? 1)
   const [pos, setPos] = useState({ x: 0, y: 0 }) // offset of the image centre from the frame centre, in frame px
   const [frameW, setFrameW] = useState(0)
   const [working, setWorking] = useState(false)
   const frame = useRef<HTMLDivElement>(null)
+  const placed = useRef(false)
   const drag = useRef<{ id: number; x: number; y: number; px: number; py: number } | null>(null)
   const pinch = useRef<Map<number, { x: number; y: number }>>(new Map())
   const pinchStart = useRef<{ d: number; z: number } | null>(null)
@@ -32,10 +39,15 @@ export function CropDialog({ file, aspect, outWidth, round, onCancel, onConfirm,
   useEffect(() => {
     const el = frame.current
     if (!el) return
-    const ro = new ResizeObserver(() => setFrameW(el.clientWidth))
+    const ro = new ResizeObserver(() => {
+      const w = el.clientWidth
+      setFrameW(w)
+      // Place an earlier crop once the frame's size is known.
+      if (initial && !placed.current && w) { placed.current = true; setPos({ x: initial.x * w, y: initial.y * (w / aspect) }) }
+    })
     ro.observe(el)
     return () => ro.disconnect()
-  }, [src])
+  }, [src, initial, aspect])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onCancel() }
@@ -104,7 +116,8 @@ export function CropDialog({ file, aspect, outWidth, round, onCancel, onConfirm,
     const ctx = canvas.getContext("2d")!
     ctx.imageSmoothingQuality = "high"
     ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height)
-    canvas.toBlob((b) => { setWorking(false); if (b) onConfirm(b) }, type, 0.88)
+    const crop = { zoom, x: pos.x / frameW, y: pos.y / frameH }
+    canvas.toBlob((b) => { setWorking(false); if (b) onConfirm(b, crop) }, type, 0.88)
   }
 
   return createPortal(
@@ -112,7 +125,7 @@ export function CropDialog({ file, aspect, outWidth, round, onCancel, onConfirm,
       <div className="crop__panel">
         <div className="crop__head">
           <b>{title}</b>
-          <small>Drag to move. Use the slider or pinch to zoom.</small>
+          <small>{hint}</small>
         </div>
         <div
           ref={frame}
@@ -126,6 +139,7 @@ export function CropDialog({ file, aspect, outWidth, round, onCancel, onConfirm,
             <img src={src} alt="" draggable={false} style={{ width: dispW, height: dispH, transform: `translate(calc(-50% + ${pos.x}px), calc(-50% + ${pos.y}px))` }} />
           )}
           <span className="crop__grid" aria-hidden="true" />
+          {circle && <span className="crop__circle" aria-hidden="true" />}
         </div>
         <label className="crop__zoom">
           <span className="sr-only">Zoom</span>

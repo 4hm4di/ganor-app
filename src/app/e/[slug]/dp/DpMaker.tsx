@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
-import { CropDialog } from "@/components/CropDialog"
+import { CropDialog, type CropState } from "@/components/CropDialog"
 import { Icon } from "@/components/Icon"
 import { toast } from "@/lib/toast"
 import { DP_NAME_KEY, type DpFrame } from "@/lib/dp"
@@ -14,13 +14,16 @@ const canShareFiles = () => {
 }
 
 // The guest's side of Get DP. Everything happens on this page: the photo is read from the device,
-// drawn onto the host's design in a canvas, and saved back to the device. Nothing is uploaded, and
-// the photo is cleared from the page as soon as the DP is downloaded or shared.
+// cropped, drawn onto the host's design in a canvas, and saved back to the device. Nothing is uploaded.
+// The original photo is kept in memory only so the guest can crop again, and everything is cleared
+// from the page as soon as the DP is downloaded or shared.
 export function DpMaker({ frame, slug, title }: { frame: DpFrame; slug: string; title: string }) {
   const [tpl, setTpl] = useState<HTMLImageElement | null>(null)
   const [fonts, setFonts] = useState<{ display: string; body: string } | null>(null)
   const [failed, setFailed] = useState(false)
-  const [picked, setPicked] = useState<File | null>(null)
+  const [source, setSource] = useState<File | null>(null)
+  const [cropping, setCropping] = useState(false)
+  const [crop, setCrop] = useState<CropState | null>(null)
   const [photo, setPhoto] = useState<ImageBitmap | null>(null)
   const [typed, setTyped] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -61,21 +64,31 @@ export function DpMaker({ frame, slug, title }: { frame: DpFrame; slug: string; 
     // Check the browser can open it before showing the crop step.
     try { (await createImageBitmap(f)).close() } catch { toast("We couldn't open that photo. Try a JPG or PNG.", "error"); return }
     setDone(false)
-    setPicked(f)
+    setSource(f)
+    setCrop(null)
+    setCropping(true)
   }
 
-  async function onCropped(blob: Blob) {
-    setPicked(null)
+  async function onCropped(blob: Blob, c: CropState) {
+    setCropping(false)
     try {
       const b = await createImageBitmap(blob)
+      setCrop(c)
       setPhoto(b)
     } catch {
       toast("We couldn't use that photo. Try another.", "error")
     }
   }
 
+  function cancelCrop() {
+    setCropping(false)
+    if (!photo) setSource(null) // nothing saved yet: drop the picked photo
+  }
+
   function clear() {
     setPhoto(null) // the effect above closes the old bitmap
+    setSource(null)
+    setCrop(null)
     setDone(true)
   }
 
@@ -125,9 +138,10 @@ export function DpMaker({ frame, slug, title }: { frame: DpFrame; slug: string; 
   return (
     <div className="dpm">
       <input ref={input} type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
-      {picked && (
-        <CropDialog file={picked} aspect={aspect} outWidth={outWidth} round={circle} type="image/png"
-          title="Position your photo" confirmText="Use this photo" onCancel={() => setPicked(null)} onConfirm={onCropped} />
+      {cropping && source && (
+        <CropDialog file={source} aspect={aspect} outWidth={outWidth} circle={circle} type="image/png" initial={crop ?? undefined}
+          title="Crop your photo" hint="Drag to move it, and use the slider or pinch to zoom, so your face fits the frame." confirmText="Save"
+          onCancel={cancelCrop} onConfirm={onCropped} />
       )}
 
       <div className="dpm__preview" style={{ aspectRatio: `${frame.w} / ${H + S}` }} aria-busy={!tpl && !failed}>
@@ -137,8 +151,8 @@ export function DpMaker({ frame, slug, title }: { frame: DpFrame; slug: string; 
           <>
             <canvas ref={preview} className={tpl ? "is-ready" : ""} role="img" aria-label={photo ? "Preview of your DP" : "The event design, with a space for your photo"} />
             {tpl && (
-              <button type="button" className={`dpm__slot${circle ? " dpm__slot--circle" : ""}${photo ? " has-photo" : ""}`} style={slotBox} onClick={() => input.current?.click()}>
-                <span><Icon name="image" size={18} />{photo ? "Change photo" : "Add your photo"}</span>
+              <button type="button" className={`dpm__slot${circle ? " dpm__slot--circle" : ""}${photo ? " has-photo" : ""}`} style={slotBox} onClick={() => (photo ? setCropping(true) : input.current?.click())}>
+                <span><Icon name={photo ? "pen" : "image"} size={18} />{photo ? "Crop again" : "Add your photo"}</span>
               </button>
             )}
           </>
@@ -153,9 +167,12 @@ export function DpMaker({ frame, slug, title }: { frame: DpFrame; slug: string; 
           <li>
             <span className="dpm__n">1</span>
             <div>
-              <b>Add your photo</b>
-              <span className="small muted">A clear photo of your face works best.</span>
-              <button type="button" className="btn btn--ghost btn--sm btn--plain" onClick={() => input.current?.click()} disabled={!tpl || busy}><Icon name="image" size={18} />{photo ? "Change photo" : "Choose photo"}</button>
+              <b>{photo ? "Photo saved" : "Add and crop your photo"}</b>
+              <span className="small muted">{photo ? "Crop it again or pick another before you download." : "Pick a clear photo of your face, crop it to fit the frame, then tap Save."}</span>
+              <div className="dpm__btns">
+                {photo && <button type="button" className="btn btn--ghost btn--sm btn--plain" onClick={() => setCropping(true)} disabled={busy}><Icon name="pen" size={18} />Crop again</button>}
+                <button type="button" className="btn btn--ghost btn--sm btn--plain" onClick={() => input.current?.click()} disabled={!tpl || busy}><Icon name="image" size={18} />{photo ? "Change photo" : "Choose photo"}</button>
+              </div>
             </div>
           </li>
           {frame.name && (
@@ -170,9 +187,9 @@ export function DpMaker({ frame, slug, title }: { frame: DpFrame; slug: string; 
           <li>
             <span className="dpm__n">{frame.name ? 3 : 2}</span>
             <div>
-              <b>Save it and post it</b>
-              <span className="small muted">Put it on your WhatsApp status and tag the host.</span>
-              <div className="actions" style={{ gap: 8 }}>
+              <b>Download your DP</b>
+              <span className="small muted">{photo ? "Then post it on your WhatsApp status and tag the host." : "Add your photo first."}</span>
+              <div className="dpm__btns">
                 <button type="button" className="btn btn--primary btn--sm btn--plain" onClick={() => finish("download")} disabled={!photo || busy}>
                   <Icon name="arrow-down" size={18} />{busy ? "Making it…" : "Download DP"}
                 </button>

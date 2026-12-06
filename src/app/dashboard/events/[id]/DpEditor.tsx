@@ -20,6 +20,27 @@ const SWATCHES = [
   { c: "#3730b8", label: "Indigo" },
   { c: "#ffb21e", label: "Marigold" },
 ]
+// Design sizes to recommend to hosts (pixels). Portrait suits WhatsApp status and Instagram posts best.
+const SIZES = [
+  { kind: "portrait", w: 1080, h: 1350, label: "Portrait", note: "Best for status and Instagram" },
+  { kind: "square", w: 1080, h: 1080, label: "Square", note: "Profile pictures and posts" },
+  { kind: "story", w: 1080, h: 1920, label: "Story", note: "Full-screen status" },
+] as const
+const shapeOf = (w: number, h: number) => (Math.abs(w - h) < w * 0.03 ? "Square" : h / w >= 1.6 ? "Story" : h > w ? "Portrait" : "Landscape")
+
+function SizeGuide() {
+  return (
+    <ul className="dpe__sizes">
+      {SIZES.map((z) => (
+        <li key={z.kind}>
+          <span className={`dpe__ratio dpe__ratio--${z.kind}`} aria-hidden="true" />
+          <span><b>{z.w} × {z.h} px</b><small>{z.label} · {z.note}</small></span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 const r4 = (v: number) => Math.round(v * 10000) / 10000
 
@@ -41,8 +62,8 @@ async function readDesign(file: File): Promise<{ blob: Blob; w: number; h: numbe
   try {
     const img = await new Promise<HTMLImageElement>((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error("We couldn't open that image.")); i.src = src })
     const { naturalWidth: nw, naturalHeight: nh } = img
-    if (nw < 500 || nh < 500) throw new Error("That design is too small. Use one at least 1080 px wide.")
-    if (nw / nh > 2 || nh / nw > 2) throw new Error("Use a square or portrait design, like 1080 × 1080 or 1080 × 1350.")
+    if (nw < 500 || nh < 500) throw new Error(`That design is ${nw} × ${nh} px, which is too small. Use one at least 1080 px wide, like 1080 × 1350.`)
+    if (nw / nh > 2 || nh / nw > 2) throw new Error(`That design is ${nw} × ${nh} px. Use a portrait, square or story design, like 1080 × 1350, 1080 × 1080 or 1080 × 1920.`)
     const s = Math.min(1, MAX_SIDE / Math.max(nw, nh))
     const w = Math.round(nw * s), h = Math.round(nh * s)
     const c = document.createElement("canvas")
@@ -211,10 +232,14 @@ export function DpEditor({ eventId, userId, title, initial, shareUrl, tryHref, s
           <div className="stack" style={{ gap: 10 }}>
             <b>Let guests make an &ldquo;I&rsquo;ll be there&rdquo; picture</b>
             <p className="small muted">Upload your event design with a clear space for the guest&rsquo;s photo. Guests add their photo and name on their phone and download it. Their photos are never uploaded to Ganor.</p>
-            <div className="actions" style={{ gap: 8 }}>
+            <div className="dpe__spec">
+              <span className="field__label">Design size</span>
+              <SizeGuide />
+              <p className="field__hint">At least 1080 px wide. JPG, PNG or WebP, up to 20 MB. Leave a clear space for the guest&rsquo;s photo, and for their name if you want it.</p>
+            </div>
+            <div className="dpe__btns">
               <button type="button" className="btn btn--primary btn--sm btn--plain" onClick={() => file.current?.click()} disabled={busy === "read"}><Icon name="image" size={18} />{busy === "read" ? "Opening…" : "Upload design"}</button>
             </div>
-            <p className="field__hint">JPG, PNG or WebP. Square (1080 × 1080) or portrait (1080 × 1350) works best.</p>
           </div>
         </div>
       ) : (
@@ -240,9 +265,16 @@ export function DpEditor({ eventId, userId, title, initial, shareUrl, tryHref, s
           <div className="dpe__side">
             <div className="dpe__group">
               <span className="field__label">Design</span>
-              <div className="actions" style={{ gap: 8 }}>
+              <div className="dpe__row">
+                <p className="dpe__dims"><b>{W} × {H} px</b> · {shapeOf(W, H)}</p>
                 <button type="button" className="btn btn--ghost btn--xs" onClick={() => file.current?.click()} disabled={!!busy}>{busy === "read" ? "Opening…" : "Change design"}</button>
               </div>
+              {W < 1080 && <p className="dpe__warn"><Icon name="warning" size={16} />This design is under 1080 px wide, so DPs may look soft. Use 1080 × 1350 px or larger.</p>}
+              <details className="dpe__more">
+                <summary>Recommended sizes</summary>
+                <SizeGuide />
+                <p className="field__hint">At least 1080 px wide. JPG, PNG or WebP, up to 20 MB.</p>
+              </details>
               <span className="field__hint">Drag the photo area into the space on your design. Use the corner dot to resize it.</span>
             </div>
 
@@ -294,7 +326,7 @@ export function DpEditor({ eventId, userId, title, initial, shareUrl, tryHref, s
 
             {error && <div className="alert alert--error" role="alert"><Icon name="warning" /><span>{error}</span></div>}
 
-            <div className="actions dpe__save" style={{ gap: 8 }}>
+            <div className="dpe__btns dpe__save">
               <button type="button" className="btn btn--primary btn--sm btn--plain" onClick={save} disabled={!dirty || !!busy}>{busy === "save" ? "Saving…" : saved && !dirty ? "Saved" : "Save frame"}</button>
               {saved && !dirty && <Link href={tryHref} target="_blank" className="btn btn--ghost btn--sm btn--plain"><Icon name="smartphone" size={18} />Try it</Link>}
               {saved && <TwoTap onConfirm={turnOff} busy={busy === "off"} disabled={!!busy} />}
