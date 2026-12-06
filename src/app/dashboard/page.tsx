@@ -1,5 +1,7 @@
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
+import { after } from "next/server"
+import { sendHostWelcome } from "@/lib/mail"
 import { getUserId } from "@/lib/supabase/server"
 import { OverviewView, RANGES, type Stats } from "./OverviewView"
 import { setupSteps } from "./SetupChecklist"
@@ -18,7 +20,7 @@ export default async function HostOverview({ searchParams }: { searchParams: Pro
   if (!userId) redirect("/login")
 
   const [{ data: profile }, { data: statsRaw }, { data: events }, { data: suspension }, { data: payout }, { count: team }, { data: hqNotes }, { data: health }] = await Promise.all([
-    supabase.from("profiles").select("display_name, logo_url, bio, contact_whatsapp, contact_phone, setup_hidden_at").eq("id", userId).single(),
+    supabase.from("profiles").select("display_name, logo_url, bio, contact_whatsapp, contact_phone, setup_hidden_at, welcome_sent_at").eq("id", userId).single(),
     supabase.rpc("host_stats", { p_days: range }),
     supabase
       .from("events")
@@ -33,6 +35,16 @@ export default async function HostOverview({ searchParams }: { searchParams: Pro
       .gte("created_at", daysAgoIso(30)).order("created_at", { ascending: false }).limit(5),
     supabase.rpc("host_health", { p_days: range }),
   ])
+  // First visit after sign-up: claim the welcome email (once per host) and send it after the page is out.
+  if (profile && !profile.welcome_sent_at) {
+    const { data: claimed } = await supabase.rpc("claim_host_welcome")
+    if (claimed) {
+      const { data: { user } } = await supabase.auth.getUser()
+      const to = user?.email
+      const name = profile.display_name || String(user?.user_metadata?.full_name ?? user?.user_metadata?.name ?? "")
+      if (to) after(async () => { if (!(await sendHostWelcome({ to, name }))) console.error("host welcome email not sent", userId) })
+    }
+  }
   // The new-host to-do list, worked out from what the host has already done.
   const evs = events ?? []
   const sold = (e: (typeof evs)[number]) => e.ticket_types.reduce((n, t) => n + t.sold, 0)

@@ -1,4 +1,5 @@
 import "server-only"
+import { HOST_WELCOME_HTML, HOST_WELCOME_SUBJECT, HOST_WELCOME_TEXT } from "./emails/host-welcome"
 
 // Transactional email through Brevo's API. Quietly does nothing until BREVO_API_KEY is set in Vercel,
 // so RSVPs never fail because of email. The sender must be a verified Brevo sender.
@@ -36,6 +37,36 @@ export async function sendTicketEmail(m: { to: string; name: string; event: stri
         tags: ["ticket"],
       }),
       signal: AbortSignal.timeout(5000),
+    })
+    return res.ok
+  } catch {
+    return false
+  }
+}
+
+const fillTags = (t: string, v: Record<string, string>, escape: boolean) =>
+  t.replace(/\{\{(\w+)\}\}/g, (m, k: string) => (k in v ? (escape ? esc(v[k]) : v[k]) : m))
+
+// Welcome email for a new host (design: tools/emails.py in the site repo). Sent once, see claim_host_welcome.
+export async function sendHostWelcome(m: { to: string; name: string }) {
+  const key = process.env.BREVO_API_KEY
+  if (!key) return false
+  const first = m.name.trim().split(/\s+/)[0] || "there"
+  const vars = { first_name: first, dashboard_url: "https://app.ganor.ng/dashboard", new_event_url: "https://app.ganor.ng/dashboard/events/new" }
+  try {
+    const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: { "api-key": key, "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({
+        sender: { name: "Ganor", email: process.env.BREVO_SENDER ?? "support@ganor.ng" },
+        to: [{ email: m.to, name: m.name || first }],
+        replyTo: { email: "support@ganor.ng" },
+        subject: HOST_WELCOME_SUBJECT,
+        htmlContent: fillTags(HOST_WELCOME_HTML, vars, true),
+        textContent: fillTags(HOST_WELCOME_TEXT, vars, false),
+        tags: ["host-welcome"],
+      }),
+      signal: AbortSignal.timeout(8000),
     })
     return res.ok
   } catch {

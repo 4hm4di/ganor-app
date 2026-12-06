@@ -95,6 +95,7 @@ export type Database = {
           instagram: string | null
           logo_url: string | null
           setup_hidden_at: string | null
+          welcome_sent_at: string | null
           updated_at: string
           website: string | null
         }
@@ -109,6 +110,7 @@ export type Database = {
           instagram?: string | null
           logo_url?: string | null
           setup_hidden_at?: string | null
+          welcome_sent_at?: string | null
           updated_at?: string
           website?: string | null
         }
@@ -300,6 +302,7 @@ export type Database = {
       host_delete_staff: { Args: { p_staff: string }; Returns: undefined }
       staff_login: { Args: { p_username: string; p_password: string; p_key: string; p_net: string }; Returns: Json }
       host_unlock_staff: { Args: { p_staff: string }; Returns: undefined }
+      claim_host_welcome: { Args: { p_release?: boolean }; Returns: boolean }
       paystack_charge_success: { Args: { p_key: string; p_reference: string; p_amount_kobo: number; p_currency: string }; Returns: string }
       staff_logout: { Args: { p_token: string }; Returns: undefined }
       staff_session: { Args: { p_token: string }; Returns: Json }
