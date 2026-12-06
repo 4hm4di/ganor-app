@@ -785,6 +785,91 @@
     map.forEach((a, id) => { const t = document.getElementById(id); if (t) io.observe(t); });
   }
 
+  /* ---------- Mark (home): the route draws round, then the pin shows; the keys toggle each part ---------- */
+  function setupMark() {
+    const stage = $('[data-mark]');
+    if (!stage) return;
+    const keys = $$('[data-show]', stage);
+    const parts = $$('[data-part-key]');
+    const on = new Set();
+    let timers = [];
+    const render = () => {
+      stage.dataset.showPart = [...on].join(' ');
+      keys.forEach(k => k.setAttribute('aria-pressed', String(on.has(k.dataset.show))));
+      parts.forEach(p => p.classList.toggle('is-on', on.has(p.dataset.partKey)));
+    };
+    const stop = () => { timers.forEach(clearTimeout); timers = []; };
+    const play = () => {
+      stop(); on.clear(); render();
+      if (reduced.matches) { on.add('route'); on.add('pin'); render(); return; }
+      timers.push(setTimeout(() => { on.add('route'); render(); }, 300));
+      timers.push(setTimeout(() => { on.add('pin'); render(); }, 1250));
+      timers.push(setTimeout(() => { on.clear(); render(); }, 4600));
+    };
+    // A key shows just its part; pressing it again (when it is the only part showing) hides it.
+    keys.forEach(k => k.addEventListener('click', () => {
+      stop();
+      const part = k.dataset.show;
+      const only = on.size === 1 && on.has(part);
+      on.clear();
+      if (!only) on.add(part);
+      render();
+    }));
+    $('.mark__art', stage).addEventListener('click', play);
+    if (stage.classList.contains('is-in')) play(); else stage.addEventListener('reveal', play, { once: true });
+  }
+
+  /* ---------- 404: the pin inside the G looks for the page (follows the pointer, sweeps when idle) ---------- */
+  function setupLost() {
+    const box = $('[data-lost]');
+    if (!box) return;
+    const pin = $('[data-pin]', box);
+    const say = $('[data-lost-say]');
+    const lines = say ? JSON.parse(say.dataset.lostSay) : [];
+    const REST = 128; // where the pin points in the logo, in degrees from 3 o'clock
+    let cur = 0, target = 0, last = performance.now(), idle = true, idleTimer, spin = null, raf = 0, n = 0;
+    const set = a => pin.setAttribute('transform', `rotate(${a.toFixed(2)} 60 60)`);
+    if (reduced.matches) { set(0); }
+    const centre = () => { const r = $('svg', box).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+    const aim = (x, y) => {
+      const [cx, cy] = centre();
+      target = Math.atan2(y - cy, x - cx) * 180 / Math.PI - REST;
+      idle = false;
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => { idle = true; }, 2600);
+    };
+    const tick = now => {
+      const dt = Math.min(64, now - last);
+      last = now;
+      if (spin) {
+        const t = Math.min(1, (now - spin.t0) / 900);
+        const e = 1 - Math.pow(1 - t, 3);
+        cur = spin.from + 360 * e;
+        if (t >= 1) { cur = spin.from; spin = null; }
+      } else {
+        if (idle) target = Math.sin(now / 950) * 55;
+        const d = ((target - cur) % 360 + 540) % 360 - 180;
+        cur += d * (1 - Math.pow(0.002, dt / 1000 * 3));
+      }
+      set(cur);
+      raf = requestAnimationFrame(tick);
+    };
+    const start = () => { if (!raf && !reduced.matches) { last = performance.now(); raf = requestAnimationFrame(tick); } };
+    const halt = () => { cancelAnimationFrame(raf); raf = 0; };
+    addEventListener('pointermove', e => aim(e.clientX, e.clientY), { passive: true });
+    addEventListener('pointerdown', e => aim(e.clientX, e.clientY), { passive: true });
+    $$('main a, main button, main input').forEach(el => el.addEventListener('focus', () => {
+      const r = el.getBoundingClientRect();
+      aim(r.left + r.width / 2, r.top + r.height / 2);
+    }));
+    $('[data-lost-spin]', box)?.addEventListener('click', () => {
+      if (!reduced.matches) spin = { from: cur, t0: performance.now() };
+      if (say && lines.length) say.textContent = lines[n++ % lines.length];
+    });
+    document.addEventListener('visibilitychange', () => (document.hidden ? halt() : start()));
+    start();
+  }
+
   /* ---------- Boot ---------- */
   setupNav();
   setupMenu();
@@ -804,6 +889,8 @@
   setupPlaces();
   setupDocNav();
   setupTypeline();
+  setupMark();
+  setupLost();
   setupPayout();
   setupChart();
   setupMeter();

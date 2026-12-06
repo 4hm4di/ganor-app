@@ -689,6 +689,40 @@ button, .btn, .chip, .nav__links a, .cat, .role span { -webkit-user-select: none
 .dict__gloss { margin: 0; font-size: 15px; line-height: 22px; color: var(--ganor-muted); }
 .name__ha { font: 600 22px/30px var(--ganor-font-body); color: var(--ganor-indigo); }
 
+/* ---------- Mark: the G as a route coming round to a pin. The parts light up on scroll, on tap, or from the two keys ---------- */
+.mark { padding-block: 0 clamp(96px, 13vw, 168px); }
+.mark__grid { display: grid; gap: clamp(40px, 6vw, 72px); align-items: center; }
+@media (min-width: 960px) { .mark__grid { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); } .mark__stage { order: -1; } }
+.mark__copy { display: grid; gap: 24px; min-width: 0; }
+.mark__title { font-family: var(--ganor-font-display); font-weight: 800; font-size: clamp(44px, 6vw, 88px); line-height: .95; letter-spacing: -.012em; }
+.mark__title em { font-style: normal; color: var(--ganor-indigo); }
+.mark__lede { max-width: 34em; font-size: 19px; line-height: 30px; color: var(--ganor-muted); text-wrap: pretty; }
+.mark__parts { display: grid; gap: 12px; margin: 0; max-width: 34em; }
+.mark__part { display: grid; gap: 4px; padding: 14px 18px; border-radius: 18px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--ganor-line); transition: box-shadow 220ms ease; }
+.mark__part.is-on { box-shadow: inset 0 0 0 2px var(--ganor-indigo); }
+.mark__part dt { display: flex; align-items: center; gap: 10px; font: 700 17px/24px var(--ganor-font-body); color: var(--ganor-ink); }
+.mark__part dd { margin: 0 0 0 22px; font-size: 16px; line-height: 24px; color: var(--ganor-muted); }
+.mark__part i, .mark__key i { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--ganor-marigold); }
+.mark__part[data-part-key="route"] i, .mark__key[data-show="route"] i { background: none; box-shadow: inset 0 0 0 3px var(--ganor-marigold); }
+
+.mark__stage { position: relative; isolation: isolate; overflow: hidden; display: grid; justify-items: center; gap: clamp(20px, 3vw, 28px); margin: 0; padding: clamp(32px, 6vw, 64px) clamp(20px, 4vw, 40px) clamp(20px, 3vw, 28px); border-radius: 28px; background: var(--ganor-indigo); }
+.mark__stage::before { content: ""; position: absolute; inset: 0; z-index: -1; background: url(../img/pattern-lanes.svg) 0 0 / 460.8px 460.8px; -webkit-mask-image: radial-gradient(80% 70% at 50% 42%, transparent 30%, #000 100%); mask-image: radial-gradient(80% 70% at 50% 42%, transparent 30%, #000 100%); }
+.mark__art { position: relative; display: block; width: min(100%, 340px); aspect-ratio: 1; padding: 0; border: 0; border-radius: 24px; background: none; color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.mark__art svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.mark__pin { color: var(--ganor-marigold); opacity: 0; transform: scale(.8); transform-origin: 50% 50.8%; transition: opacity 360ms ease, transform 640ms var(--ganor-ease-out); }
+.mark__route path { fill: none; stroke: var(--ganor-marigold); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 1; stroke-dashoffset: 1; transition: stroke-dashoffset 1000ms cubic-bezier(.65, 0, .35, 1); }
+.mark__stage[data-show-part~="pin"] .mark__pin { opacity: 1; transform: none; }
+.mark__stage[data-show-part~="route"] .mark__route path { stroke-dashoffset: 0; }
+.mark__keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.mark__key { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 18px; border: 0; border-radius: var(--ganor-radius-pill); background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .3); color: #fff; font: 600 15px/1 var(--ganor-font-body); cursor: pointer; transition: background-color 160ms ease, color 160ms ease, transform 160ms ease-out; -webkit-tap-highlight-color: transparent; }
+.mark__key:active { transform: scale(.97); }
+@media (hover: hover) { .mark__key:hover { background: rgba(255, 255, 255, .18); } }
+.mark__key[aria-pressed="true"] { background: var(--ganor-marigold); box-shadow: none; color: var(--ganor-ink); }
+.mark__key[aria-pressed="true"] i { background: var(--ganor-ink); }
+.mark__key[aria-pressed="true"][data-show="route"] i { background: none; box-shadow: inset 0 0 0 3px var(--ganor-ink); }
+.mark__key:focus-visible, .mark__art:focus-visible { outline: 3px solid var(--ganor-marigold); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .mark__pin, .mark__route path, .mark__part { transition: none; } }
+
 /* ---------- Join ---------- */
 .join { position: relative; overflow: hidden; background: var(--ganor-indigo); color: #fff; padding-block: clamp(80px, 10vw, 128px) calc(clamp(80px, 10vw, 128px)); }
 .join__pattern { position: absolute; inset: 0; background: url(../img/pattern-lanes.svg) 0 0 / 460.8px 460.8px; -webkit-mask-image: linear-gradient(260deg, #000 0%, transparent 55%); mask-image: linear-gradient(260deg, #000 0%, transparent 55%); }
@@ -889,7 +923,10 @@ select option { background-color: #fff; color: var(--ganor-ink); }
   --e: cubic-bezier(.2,.8,.2,1);
   position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none;
   margin: 0; padding: 0; border: 0;
-  background: var(--ganor-ink); color: #fff;
+  /* Same glass as the header, in ink: the page shows faintly, blurred, behind the menu. */
+  background: rgba(21,19,42,.9); color: #fff;
+  -webkit-backdrop-filter: saturate(1.4) blur(14px);
+  backdrop-filter: saturate(1.4) blur(14px);
   display: none; flex-direction: column;
   overflow: hidden auto; overscroll-behavior: contain;
 }
@@ -1444,3 +1481,29 @@ select option { background-color: #fff; color: var(--ganor-ink); }
 .pricing--lav .head__lede, .pricing--lav .note { color: #3B3852; }
 .pricing--lav .pricing__glow { background: radial-gradient(closest-side, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0)); }
 .pricing--lav .calc { box-shadow: 0 40px 80px -44px rgba(21, 19, 42, .45); }
+
+@media (prefers-reduced-transparency: reduce) { .nav.is-solid { background: var(--ganor-sand); -webkit-backdrop-filter: none; backdrop-filter: none; } .sheet { background: var(--ganor-ink); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+
+/* ---------- 404: "4 G 4" with the pin inside the G looking around, then a search and the way home ---------- */
+.lost { padding-block: clamp(120px, 16vw, 176px) clamp(72px, 10vw, 120px); }
+.lost__grid { display: grid; gap: clamp(36px, 6vw, 72px); align-items: center; }
+@media (min-width: 960px) { .lost__grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.lost__art { display: grid; justify-items: center; gap: 16px; }
+.lost__code { display: flex; align-items: center; justify-content: center; gap: .06em; margin: 0; font: 800 clamp(120px, 24vw, 240px)/1 var(--ganor-font-display); letter-spacing: -.02em; color: var(--ganor-indigo); user-select: none; }
+.lost__g { display: grid; place-items: center; width: .78em; height: .78em; margin: 0 .04em; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ganor-indigo); cursor: pointer; transition: transform 160ms ease-out; -webkit-tap-highlight-color: transparent; }
+.lost__g:active { transform: scale(.96); }
+.lost__g svg { width: 100%; height: 100%; overflow: visible; }
+.lost__g:focus-visible { outline: 3px solid var(--ganor-marigold); outline-offset: 6px; }
+.lost__say { min-height: 24px; margin: 0; font: 500 15px/24px var(--ganor-font-body); color: var(--ganor-muted); text-align: center; }
+.lost__copy { display: grid; gap: 20px; justify-items: start; max-width: 560px; }
+@media (max-width: 959px) { .lost__copy { justify-self: center; } }
+.lost__title { font: 800 clamp(36px, 5vw, 60px)/1.02 var(--ganor-font-display); letter-spacing: -.01em; color: var(--ganor-ink); text-wrap: balance; }
+.lost__lede { font-size: 18px; line-height: 28px; color: var(--ganor-muted); text-wrap: pretty; }
+.lost__search { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 6px 6px 16px; border-radius: var(--ganor-radius-pill); background: #fff; box-shadow: inset 0 0 0 1.5px var(--ganor-line); transition: box-shadow 160ms ease; }
+.lost__search:focus-within { box-shadow: inset 0 0 0 2px var(--ganor-indigo); }
+.lost__icon { display: grid; color: var(--ganor-muted); }
+.lost__icon .i { width: 20px; height: 20px; }
+.lost__search input { flex: 1; min-width: 0; height: 44px; border: 0; background: none; font: 500 16px/1 var(--ganor-font-body); color: var(--ganor-ink); outline: none; }
+.lost__search input::placeholder { color: var(--ganor-muted); }
+.lost__search input::-webkit-search-cancel-button { display: none; }
+.lost__actions { display: flex; flex-wrap: wrap; gap: 12px; }

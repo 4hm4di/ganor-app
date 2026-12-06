@@ -4,16 +4,7 @@ import { useActionState, useState, useTransition } from "react"
 import { finishSetup, startSetup, verifyCode, type MfaState } from "./actions"
 import { SubmitButton } from "@/components/SubmitButton"
 import { Icon } from "@/components/Icon"
-
-function CodeField({ autoFocus }: { autoFocus?: boolean }) {
-  return (
-    <label className="field"><span className="field__label">6-digit code</span>
-      <input name="code" required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]*" maxLength={7} autoFocus={autoFocus}
-        spellCheck={false} placeholder="123 456" style={{ fontVariantNumeric: "tabular-nums", letterSpacing: ".12em" }} />
-      <span className="field__hint">It changes every 30 seconds. Use the newest one.</span>
-    </label>
-  )
-}
+import { CodeBoxes } from "@/components/CodeBoxes"
 
 function Err({ s }: { s?: string }) {
   return s ? <div className="alert alert--error" role="alert"><Icon name="warning" /><span>{s}</span></div> : null
@@ -24,7 +15,7 @@ export function VerifyForm() {
   return (
     <form action={action} className="stack" noValidate>
       <Err s={state.error} />
-      <CodeField autoFocus />
+      <CodeBoxes key={state.at ?? 0} autoFocus error={state.error} />
       <SubmitButton block pendingText="Checking…">Continue</SubmitButton>
     </form>
   )
@@ -65,7 +56,7 @@ export function SetupForm() {
         <summary>Can&rsquo;t scan? Enter this key instead</summary>
         <p style={{ marginTop: 8 }}><code style={{ wordBreak: "break-all", userSelect: "all" }}>{setup.secret}</code></p>
       </details>
-      <CodeField autoFocus />
+      <CodeBoxes key={state.at ?? 0} autoFocus error={state.error} />
       <SubmitButton block pendingText="Checking…">Turn on and continue</SubmitButton>
     </form>
   )
