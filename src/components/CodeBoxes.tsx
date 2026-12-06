@@ -5,10 +5,10 @@ import { useCallback, useEffect, useRef, useState } from "react"
 // Six one-digit boxes for an authenticator code. Typing moves along, Backspace moves back,
 // pasting (or a password manager filling the first box) spreads the digits across.
 // When the person comes back from their authenticator app with a code copied, the code is
-// picked up from the clipboard if the browser allows it (Chrome after the first "Paste code",
-// Safari shows its own Paste prompt when a box is tapped). Six digits submit the form.
+// picked up from the clipboard where the browser allows it. Six digits submit the form.
 const LEN = 6
 const digitsOf = (s: string) => s.replace(/\D/g, "").slice(0, LEN)
+let lastClipboardCode = ""
 
 // After a wrong code the parent gives it a new `key`, so the boxes start empty with the first one focused.
 export function CodeBoxes({ name = "code", error, autoFocus, autoSubmit = true }: { name?: string; error?: string; autoFocus?: boolean; autoSubmit?: boolean }) {
@@ -38,34 +38,33 @@ export function CodeBoxes({ name = "code", error, autoFocus, autoSubmit = true }
     return true
   }, [])
 
-  // A full code from the clipboard, if the browser lets us read it.
-  const fromClipboard = useCallback(async (quiet: boolean) => {
+  // A full 6-digit code from the clipboard, filled in on its own. A code is used once, so a stale
+  // one left on the clipboard isn't tried again after it failed.
+  const fromClipboard = useCallback(async () => {
     try {
-      const text = (await navigator.clipboard?.readText?.()) ?? ""
-      const d = digitsOf(text)
-      if (d.length === LEN) {
-        fill(d)
-        setNote("Code pasted from your clipboard.")
-        return true
-      }
-      if (!quiet) setNote("Copy the 6-digit code in your authenticator app first.")
+      const d = digitsOf((await navigator.clipboard?.readText?.()) ?? "")
+      if (d.length !== LEN || d === lastClipboardCode) return
+      lastClipboardCode = d
+      fill(d)
+      setNote("Code pasted from your clipboard.")
     } catch {
-      if (!quiet) setNote("Your browser didn't allow pasting. Long-press a box and choose Paste.")
+      // The browser didn't allow it (no permission, or it needs a tap first). Typing or pasting still works.
     }
-    return false
   }, [fill])
 
-  // Coming back to this tab from the authenticator app: pick up a copied code without a prompt.
+  // Back from the authenticator app with a code copied: read it in. Chrome asks once for
+  // clipboard access; after that it fills straight in. Safari only allows it on a tap, so a tap
+  // on an empty box tries as well (Safari then shows its own Paste button).
   useEffect(() => {
     const check = async () => {
       if (document.hidden || code.length > 0) return
       try {
         const perm = await navigator.permissions?.query({ name: "clipboard-read" as PermissionName })
-        if (perm?.state !== "granted") return
+        if (perm?.state === "denied") return
       } catch {
-        return
+        // No permissions API for the clipboard (Safari, Firefox): try anyway, it fails quietly.
       }
-      void fromClipboard(true)
+      void fromClipboard()
     }
     window.addEventListener("focus", check)
     document.addEventListener("visibilitychange", check)
@@ -127,6 +126,7 @@ export function CodeBoxes({ name = "code", error, autoFocus, autoSubmit = true }
             onKeyDown={(e) => onKeyDown(i, e)}
             onPaste={(e) => onPaste(i, e)}
             onFocus={(e) => e.target.select()}
+            onPointerDown={() => { if (!code) void fromClipboard() }}
             inputMode="numeric"
             pattern="[0-9]*"
             autoComplete={i === 0 ? "one-time-code" : "off"}
@@ -138,10 +138,7 @@ export function CodeBoxes({ name = "code", error, autoFocus, autoSubmit = true }
           />
         ))}
       </div>
-      <div className="codebox__foot">
-        <span className="field__hint" id="codebox-hint" aria-live="polite">{note || "It changes every 30 seconds. Use the newest one."}</span>
-        <button type="button" className="codebox__paste" onClick={() => void fromClipboard(false)}>Paste code</button>
-      </div>
+      <span className="field__hint" id="codebox-hint" aria-live="polite">{note || "It changes every 30 seconds. Copy it in your authenticator app and it fills in here."}</span>
     </div>
   )
 }

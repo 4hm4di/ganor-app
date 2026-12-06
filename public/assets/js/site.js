@@ -785,40 +785,6 @@
     map.forEach((a, id) => { const t = document.getElementById(id); if (t) io.observe(t); });
   }
 
-  /* ---------- Mark (home): the route draws round, then the pin shows; the keys toggle each part ---------- */
-  function setupMark() {
-    const stage = $('[data-mark]');
-    if (!stage) return;
-    const keys = $$('[data-show]', stage);
-    const parts = $$('[data-part-key]');
-    const on = new Set();
-    let timers = [];
-    const render = () => {
-      stage.dataset.showPart = [...on].join(' ');
-      keys.forEach(k => k.setAttribute('aria-pressed', String(on.has(k.dataset.show))));
-      parts.forEach(p => p.classList.toggle('is-on', on.has(p.dataset.partKey)));
-    };
-    const stop = () => { timers.forEach(clearTimeout); timers = []; };
-    const play = () => {
-      stop(); on.clear(); render();
-      if (reduced.matches) { on.add('route'); on.add('pin'); render(); return; }
-      timers.push(setTimeout(() => { on.add('route'); render(); }, 300));
-      timers.push(setTimeout(() => { on.add('pin'); render(); }, 1250));
-      timers.push(setTimeout(() => { on.clear(); render(); }, 4600));
-    };
-    // A key shows just its part; pressing it again (when it is the only part showing) hides it.
-    keys.forEach(k => k.addEventListener('click', () => {
-      stop();
-      const part = k.dataset.show;
-      const only = on.size === 1 && on.has(part);
-      on.clear();
-      if (!only) on.add(part);
-      render();
-    }));
-    $('.mark__art', stage).addEventListener('click', play);
-    if (stage.classList.contains('is-in')) play(); else stage.addEventListener('reveal', play, { once: true });
-  }
-
   /* ---------- 404: the pin inside the G looks for the page (follows the pointer, sweeps when idle) ---------- */
   function setupLost() {
     const box = $('[data-lost]');
@@ -889,7 +855,6 @@
   setupPlaces();
   setupDocNav();
   setupTypeline();
-  setupMark();
   setupLost();
   setupPayout();
   setupChart();

@@ -142,6 +142,10 @@ button, .btn, .chip, .nav__links a, .cat, .role span { -webkit-user-select: none
 .btn--sm { --h: 44px; padding-left: 18px; font-size: 14px; }
 .btn--xs { --h: 36px; padding: 0 14px; font-size: 13px; gap: 8px; justify-content: center; }
 .btn--block { width: 100%; }
+/* Buttons without the arrow tile: centred label, even padding on both sides. */
+.btn:not(:has(.btn__arrow)) { justify-content: center; padding-inline: 22px; }
+.btn--sm:not(:has(.btn__arrow)) { padding-inline: 18px; }
+.btn--xs:not(:has(.btn__arrow)) { padding-inline: 14px; }
 
 
 .pill {
@@ -688,40 +692,6 @@ button, .btn, .chip, .nav__links a, .cat, .role span { -webkit-user-select: none
 .dict__stub { display: grid; gap: 8px; }
 .dict__gloss { margin: 0; font-size: 15px; line-height: 22px; color: var(--ganor-muted); }
 .name__ha { font: 600 22px/30px var(--ganor-font-body); color: var(--ganor-indigo); }
-
-/* ---------- Mark: the G as a route coming round to a pin. The parts light up on scroll, on tap, or from the two keys ---------- */
-.mark { padding-block: 0 clamp(96px, 13vw, 168px); }
-.mark__grid { display: grid; gap: clamp(40px, 6vw, 72px); align-items: center; }
-@media (min-width: 960px) { .mark__grid { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); } .mark__stage { order: -1; } }
-.mark__copy { display: grid; gap: 24px; min-width: 0; }
-.mark__title { font-family: var(--ganor-font-display); font-weight: 800; font-size: clamp(44px, 6vw, 88px); line-height: .95; letter-spacing: -.012em; }
-.mark__title em { font-style: normal; color: var(--ganor-indigo); }
-.mark__lede { max-width: 34em; font-size: 19px; line-height: 30px; color: var(--ganor-muted); text-wrap: pretty; }
-.mark__parts { display: grid; gap: 12px; margin: 0; max-width: 34em; }
-.mark__part { display: grid; gap: 4px; padding: 14px 18px; border-radius: 18px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--ganor-line); transition: box-shadow 220ms ease; }
-.mark__part.is-on { box-shadow: inset 0 0 0 2px var(--ganor-indigo); }
-.mark__part dt { display: flex; align-items: center; gap: 10px; font: 700 17px/24px var(--ganor-font-body); color: var(--ganor-ink); }
-.mark__part dd { margin: 0 0 0 22px; font-size: 16px; line-height: 24px; color: var(--ganor-muted); }
-.mark__part i, .mark__key i { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--ganor-marigold); }
-.mark__part[data-part-key="route"] i, .mark__key[data-show="route"] i { background: none; box-shadow: inset 0 0 0 3px var(--ganor-marigold); }
-
-.mark__stage { position: relative; isolation: isolate; overflow: hidden; display: grid; justify-items: center; gap: clamp(20px, 3vw, 28px); margin: 0; padding: clamp(32px, 6vw, 64px) clamp(20px, 4vw, 40px) clamp(20px, 3vw, 28px); border-radius: 28px; background: var(--ganor-indigo); }
-.mark__stage::before { content: ""; position: absolute; inset: 0; z-index: -1; background: url(../img/pattern-lanes.svg) 0 0 / 460.8px 460.8px; -webkit-mask-image: radial-gradient(80% 70% at 50% 42%, transparent 30%, #000 100%); mask-image: radial-gradient(80% 70% at 50% 42%, transparent 30%, #000 100%); }
-.mark__art { position: relative; display: block; width: min(100%, 340px); aspect-ratio: 1; padding: 0; border: 0; border-radius: 24px; background: none; color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.mark__art svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.mark__pin { color: var(--ganor-marigold); opacity: 0; transform: scale(.8); transform-origin: 50% 50.8%; transition: opacity 360ms ease, transform 640ms var(--ganor-ease-out); }
-.mark__route path { fill: none; stroke: var(--ganor-marigold); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 1; stroke-dashoffset: 1; transition: stroke-dashoffset 1000ms cubic-bezier(.65, 0, .35, 1); }
-.mark__stage[data-show-part~="pin"] .mark__pin { opacity: 1; transform: none; }
-.mark__stage[data-show-part~="route"] .mark__route path { stroke-dashoffset: 0; }
-.mark__keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-.mark__key { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 18px; border: 0; border-radius: var(--ganor-radius-pill); background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .3); color: #fff; font: 600 15px/1 var(--ganor-font-body); cursor: pointer; transition: background-color 160ms ease, color 160ms ease, transform 160ms ease-out; -webkit-tap-highlight-color: transparent; }
-.mark__key:active { transform: scale(.97); }
-@media (hover: hover) { .mark__key:hover { background: rgba(255, 255, 255, .18); } }
-.mark__key[aria-pressed="true"] { background: var(--ganor-marigold); box-shadow: none; color: var(--ganor-ink); }
-.mark__key[aria-pressed="true"] i { background: var(--ganor-ink); }
-.mark__key[aria-pressed="true"][data-show="route"] i { background: none; box-shadow: inset 0 0 0 3px var(--ganor-ink); }
-.mark__key:focus-visible, .mark__art:focus-visible { outline: 3px solid var(--ganor-marigold); outline-offset: 3px; }
-@media (prefers-reduced-motion: reduce) { .mark__pin, .mark__route path, .mark__part { transition: none; } }
 
 /* ---------- Join ---------- */
 .join { position: relative; overflow: hidden; background: var(--ganor-indigo); color: #fff; padding-block: clamp(80px, 10vw, 128px) calc(clamp(80px, 10vw, 128px)); }

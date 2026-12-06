@@ -2021,6 +2021,3 @@ form[data-busy="confirm"] .field, form[data-busy="confirm"] .checkrow { opacity:
 .codebox__row.is-invalid .codebox__cell { box-shadow: inset 0 0 0 1.5px var(--ganor-danger); }
 .codebox__row.is-invalid .codebox__cell:focus { box-shadow: inset 0 0 0 2px var(--ganor-danger); }
 @media (max-width: 380px) { .codebox__row { gap: 6px; } .codebox__cell { height: 50px; font-size: 21px; } }
-.codebox__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; max-width: 360px; }
-.codebox__paste { min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: none; box-shadow: inset 0 0 0 1px var(--ganor-line); color: var(--ganor-indigo); font: 600 13px/1 var(--ganor-font-body); cursor: pointer; }
-@media (hover: hover) { .codebox__paste:hover { background: var(--ganor-sand); } }
