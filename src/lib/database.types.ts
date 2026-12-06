@@ -22,6 +22,7 @@ export type Database = {
           rsvp_plan: string
           plan_paid_at: string | null
           rsvp_fields: Json
+          dp_frame: Json | null
           slug: string
           starts_at: string
           status: string
@@ -47,6 +48,7 @@ export type Database = {
           rsvp_plan?: string
           plan_paid_at?: string | null
           rsvp_fields?: Json
+          dp_frame?: Json | null
           slug: string
           starts_at: string
           status?: string

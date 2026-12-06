@@ -7,8 +7,9 @@ import { TicketLinkActions } from "@/components/TicketLinkActions"
 import type { RsvpField } from "@/lib/rsvp"
 import { SubmitButton } from "@/components/SubmitButton"
 import { Icon } from "@/components/Icon"
+import { GetDpLink } from "@/components/GetDpLink"
 
-export function RsvpForm({ eventId, eventTitle, options, fields, stamp, full }: { eventId: string; eventTitle: string; options: { id: string; name: string; left: number }[]; fields: RsvpField[]; stamp: string; full?: boolean }) {
+export function RsvpForm({ eventId, eventTitle, options, fields, stamp, full, dpHref }: { eventId: string; eventTitle: string; options: { id: string; name: string; left: number }[]; fields: RsvpField[]; stamp: string; full?: boolean; dpHref?: string }) {
   const [state, action] = useActionState<RsvpState, FormData>(submitRsvp, { status: "idle" })
   const open = options.filter((o) => o.left > 0)
 
@@ -26,6 +27,7 @@ export function RsvpForm({ eventId, eventTitle, options, fields, stamp, full }: 
           <span className="small muted">Send the link to your own WhatsApp so it&rsquo;s there on event day.{state.emailed ? " We also emailed it to you." : ""}</span>
           <TicketLinkActions link={state.link} phone={state.phone} message={`My ticket for ${eventTitle} (${state.code}): ${state.link}`} />
         </div>
+        {dpHref && <GetDpLink href={dpHref} name={state.name} />}
         <span className="small muted">Show the QR code or read out the code at the gate. Keep the link private: anyone with it can open your ticket.</span>
       </div>
     )

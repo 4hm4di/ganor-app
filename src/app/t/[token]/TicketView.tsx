@@ -3,11 +3,15 @@ import { formatDate, formatTime } from "@/lib/ganor"
 import { Icon } from "@/components/Icon"
 import { TicketQr } from "@/components/TicketQr"
 import { TicketLinkActions } from "@/components/TicketLinkActions"
+import { GetDpLink } from "@/components/GetDpLink"
+import { dpPath } from "@/lib/dp"
 
 export type View = {
   name: string
   status: "paid" | "refunded"
   host: string | null
+  // The event has a Get DP frame guests can use.
+  dp?: boolean
   event: { title: string; slug: string; starts_at: string; ends_at: string | null; venue_name: string; venue_address: string | null; city: string; status: string; cover_url: string | null }
   tickets: { code: string; type: string | null; checked_in: boolean }[]
 }
@@ -43,6 +47,7 @@ export function TicketView({ v, link, calendar, place, cancelled, refunded, ende
           <>
             <TicketLinkActions link={link} message={`My ticket for ${ev.title}: ${link}`} whatsappLabel="Send to WhatsApp" showOpen={false}
               extras={[{ href: calendar, label: "Add to calendar", icon: "calendar" }, { href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${place}, Nigeria`)}`, label: "Directions", icon: "map" }]} />
+            {v.dp && <GetDpLink href={dpPath(ev.slug)} name={v.name} />}
           </>
         )}
         <p className="small muted" style={{ textAlign: "center" }}>

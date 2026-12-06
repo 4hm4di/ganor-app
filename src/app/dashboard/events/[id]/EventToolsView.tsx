@@ -1,5 +1,7 @@
 import { RsvpBuilder } from "./RsvpBuilder"
 import { ResendTicket } from "./ResendTicket"
+import { DpEditor } from "./DpEditor"
+import { dpPlanOk, parseDpFrame } from "@/lib/dp"
 import { parseRsvpFields } from "@/lib/rsvp"
 import type { CSSProperties } from "react"
 import type { EventRow, TicketTypeRow } from "@/lib/database.types"
@@ -269,6 +271,26 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanH
             <ShareButtons url={publicUrl} title={ev.title} text={`${ev.title} · ${when} · ${ev.venue_name}, ${ev.city}. Get your ticket on Ganor:`} />
           ) : (
             <p className="card__empty">Publish to get your event link and share it on WhatsApp, X, Facebook and LinkedIn.{tickets.length === 0 ? " Add a ticket type first." : ""}</p>
+          )}
+        </article>
+
+        <article className="card card--dp" id="dp" data-reveal style={{ gridColumn: "1 / -1" }}>
+          <header className="card__head"><h2 className="card__title"><Icon name="image" />Get DP</h2>{dpPlanOk(ev) ? <span className="card__tag">{parseDpFrame(ev.dp_frame) ? "On" : "Off"}</span> : <span className="badge badge--warn"><Icon name="lock" size={14} />Paid plans</span>}</header>
+          {dpPlanOk(ev) ? (
+            <DpEditor
+              eventId={ev.id}
+              userId={userId}
+              title={ev.title}
+              initial={parseDpFrame(ev.dp_frame)}
+              shareUrl={`${publicUrl}/dp`}
+              tryHref={`${publicPath}/dp`}
+              state={ev.event_kind === "rsvp" && !ev.plan_paid_at ? "unpaid" : live ? "open" : "draft"}
+            />
+          ) : (
+            <div className="dpe__locked">
+              <p><b>Let guests make an &ldquo;I&rsquo;ll be there&rdquo; picture with your event design.</b> Get DP comes with Basic and higher RSVP plans, and with every paid-ticket event.</p>
+              <a href="#plan" className="btn btn--ghost btn--sm btn--plain"><Icon name="wallet" size={18} />See plans</a>
+            </div>
           )}
         </article>
 

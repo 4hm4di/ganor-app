@@ -5,9 +5,10 @@ import { createPortal } from "react-dom"
 
 // Crop before upload: drag to position, slider (or pinch / wheel) to zoom, then confirm.
 // Output is drawn to a canvas at the final size, so the uploaded file is exactly what was previewed.
-export function CropDialog({ file, aspect, outWidth, round, onCancel, onConfirm }: {
+export function CropDialog({ file, aspect, outWidth, round, onCancel, onConfirm, title = "Crop and position", confirmText = "Use this crop", type = "image/webp" }: {
   file: File; aspect: number; outWidth: number; round?: boolean
   onCancel: () => void; onConfirm: (blob: Blob) => void
+  title?: string; confirmText?: string; type?: "image/webp" | "image/png"
 }) {
   const [img, setImg] = useState<HTMLImageElement | null>(null)
   const [src, setSrc] = useState<string | null>(null)
@@ -103,14 +104,14 @@ export function CropDialog({ file, aspect, outWidth, round, onCancel, onConfirm 
     const ctx = canvas.getContext("2d")!
     ctx.imageSmoothingQuality = "high"
     ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height)
-    canvas.toBlob((b) => { setWorking(false); if (b) onConfirm(b) }, "image/webp", 0.88)
+    canvas.toBlob((b) => { setWorking(false); if (b) onConfirm(b) }, type, 0.88)
   }
 
   return createPortal(
     <div className="crop" role="dialog" aria-modal="true" aria-label="Crop image">
       <div className="crop__panel">
         <div className="crop__head">
-          <b>Crop and position</b>
+          <b>{title}</b>
           <small>Drag to move. Use the slider or pinch to zoom.</small>
         </div>
         <div
@@ -134,7 +135,7 @@ export function CropDialog({ file, aspect, outWidth, round, onCancel, onConfirm 
         </label>
         <div className="crop__actions">
           <button type="button" className="btn btn--ghost btn--plain" onClick={onCancel} disabled={working}>Cancel</button>
-          <button type="button" className="btn btn--primary btn--plain" onClick={confirm} disabled={!img || working}>{working ? "Saving…" : "Use this crop"}</button>
+          <button type="button" className="btn btn--primary btn--plain" onClick={confirm} disabled={!img || working}>{working ? "Saving…" : confirmText}</button>
         </div>
       </div>
     </div>,

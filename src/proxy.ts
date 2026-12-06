@@ -9,7 +9,7 @@ import { NONCE_HEADER, newNonce, pageCsp } from "@/lib/csp"
 const LIVE_COOKIE = "ganor_live"
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const missingKind = (path: string) =>
-  /^\/e\/[^/]+\/?$/.test(path) ? "event" : /^\/t\/[^/]+\/?$/.test(path) ? "ticket" : /^\/dashboard\/events\/[^/]+\/?$/.test(path) ? "host-event" : ""
+  /^\/e\/[^/]+\/?$/.test(path) ? "event" : /^\/e\/[^/]+\/dp\/?$/.test(path) ? "dp" : /^\/t\/[^/]+\/?$/.test(path) ? "ticket" : /^\/dashboard\/events\/[^/]+\/?$/.test(path) ? "host-event" : ""
 const OLD_HOST = "ganor-app.vercel.app"
 const APP_ORIGIN = "https://app.ganor.ng"
 const HQ_MFA_PATH = "/hq/mfa"

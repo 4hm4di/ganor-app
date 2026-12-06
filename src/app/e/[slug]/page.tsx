@@ -7,6 +7,8 @@ import { createClient, getUserId } from "@/lib/supabase/server"
 import { RsvpForm } from "./RsvpForm"
 import { parseRsvpFields } from "@/lib/rsvp"
 import { planById } from "@/lib/plans"
+import { dpOpen, dpPath } from "@/lib/dp"
+import { GetDpLink } from "@/components/GetDpLink"
 import { Icon } from "@/components/Icon"
 import { SocialIcon } from "@/components/SocialIcon"
 import { ShareButtons } from "@/components/ShareButtons"
@@ -95,6 +97,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const phase = eventPhase(ev, ev.ticket_types)
   const ended = phase === "ended"
   const live = ev.status === "published"
+  const dp = dpOpen(ev)
   const hasPaidTickets = tickets.some((t) => t.price_kobo > 0)
   const paidOpen = live && !ended && hasPaidTickets ? await paidSalesOpen(ev.id) : false
   const h = await headers()
@@ -224,6 +227,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             <div className="card stack">
               <span className="kicker"><Icon name="share" size={18} />Share this event</span>
               <ShareButtons url={url} title={ev.title} text={`${ev.title} · ${when} · ${ev.venue_name}, ${ev.city}`} compact />
+              {dp && !ended && <GetDpLink href={dpPath(ev.slug)} sub="Going? Add your photo to the event design and post it." />}
             </div>
           )}
         </div>
@@ -256,7 +260,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           {!ended && live && freeOptions.length > 0 && (
             <div className="stack" style={{ gap: 12 }}>
               <h3 className="section-t" style={{ fontSize: 18 }}>RSVP</h3>
-              <RsvpForm eventId={ev.id} eventTitle={ev.title} options={freeOptions} fields={parseRsvpFields(ev.rsvp_fields)} stamp={formStamp(ev.id)} full={capLeft <= 0} />
+              <RsvpForm eventId={ev.id} eventTitle={ev.title} options={freeOptions} fields={parseRsvpFields(ev.rsvp_fields)} stamp={formStamp(ev.id)} full={capLeft <= 0} dpHref={dp ? dpPath(ev.slug) : undefined} />
             </div>
           )}
           {!ended && hasPaidTickets && (

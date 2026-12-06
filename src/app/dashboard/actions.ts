@@ -9,6 +9,7 @@ import { headers } from "next/headers"
 import { getUserId } from "@/lib/supabase/server"
 import { CATEGORIES, lagosLocalToIso, normalizeCity, slugify } from "@/lib/ganor"
 import { isOwnImage, objectPath, type Bucket } from "@/lib/storage"
+import { dpPlanOk, parseDpFrame } from "@/lib/dp"
 
 export type FormState = { status: "idle" | "ok" | "error"; message?: string; fields?: Record<string, string> }
 
@@ -270,6 +271,27 @@ export async function saveEventBanner(eventId: string, url: string): Promise<{ o
   if (error) return done({ ok: false, message: "We couldn't save the banner. Try again." }, "Banner saved.")
   await revalidateEvent(supabase, eventId)
   return done({ ok: true }, "Banner saved.")
+}
+
+// Get DP frame: the host's design plus where the guest's photo and name go. null turns it off.
+export async function saveDpFrame(eventId: string, raw: unknown): Promise<{ ok: boolean; message?: string }> {
+  const { supabase, userId } = await requireHost()
+  const okText = raw === null ? "Get DP turned off." : "DP frame saved."
+  const { data: ev } = await supabase.from("events").select("slug, dp_frame, event_kind, rsvp_plan").eq("id", eventId).eq("host_id", userId).single()
+  if (!ev) return done({ ok: false, message: "We couldn't find that event." }, okText)
+  const frame = raw === null ? null : parseDpFrame(raw)
+  if (raw !== null && !frame) return done({ ok: false, message: "That frame couldn't be saved. Try again." }, okText)
+  if (frame && !dpPlanOk(ev)) return done({ ok: false, message: "Get DP comes with Basic and higher RSVP plans." }, okText)
+  if (frame && !isOwnImage(frame.url, "event-banners", userId)) return done({ ok: false, message: "That design couldn't be used. Upload it again." }, okText)
+  const { error } = await supabase.from("events").update({ dp_frame: frame }).eq("id", eventId)
+  if (error) return done({ ok: false, message: "We couldn't save the frame. Try again later." }, okText)
+  // Remove the old design once the new one is saved.
+  const oldPath = objectPath(parseDpFrame(ev.dp_frame)?.url ?? null, "event-banners")
+  if (oldPath && oldPath !== objectPath(frame?.url ?? null, "event-banners")) await supabase.storage.from("event-banners").remove([oldPath])
+  revalidatePath(`/dashboard/events/${eventId}`)
+  revalidatePath(`/e/${ev.slug}`)
+  revalidatePath(`/e/${ev.slug}/dp`)
+  return done({ ok: true }, okText)
 }
 
 export async function saveHostLogo(url: string): Promise<{ ok: boolean; message?: string }> {
