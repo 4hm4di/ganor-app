@@ -43,6 +43,15 @@ export function fit(text: string, font: PDFFont, size: number, max: number) {
   return `${t.trimEnd()}…`
 }
 
+// Shaping text is the slow part of a long list. This remembers text that repeats ("Regular", "Not yet") and
+// adds up letter widths instead of laying out every cell just to see that it fits.
+function quick(font: PDFFont) {
+  const done = new Map<string, ReturnType<PDFFont["encodeText"]>>(), letters = new Map<string, number>()
+  const encode = font.encodeText.bind(font)
+  font.encodeText = (t) => { let v = done.get(t); if (!v) { v = encode(t); if (done.size < 500) done.set(t, v) } return v }
+  return (t: string) => { let n = 0; for (const c of t) { let w = letters.get(c); if (w === undefined) letters.set(c, (w = font.widthOfTextAtSize(c, 1000) / 1000)); n += w } return n }
+}
+
 // A4 guest list in Ganor branding: indigo header with the logo, event summary, a striped
 // table that continues across pages, and a footer with page numbers.
 export async function buildGuestPdf(input: GuestListInput): Promise<Uint8Array> {
@@ -53,8 +62,10 @@ export async function buildGuestPdf(input: GuestListInput): Promise<Uint8Array> 
     readFile(path.join(fontDir, "Inter-SemiBold.ttf")),
     readFile(path.join(fontDir, "GanorSora-ExtraBold.ttf")),
   ])
-  const fReg = await doc.embedFont(reg, { subset: true })
-  const fSemi = await doc.embedFont(semi, { subset: true })
+  // Contextual shapes and kerning pairs cost most of the time on a long list, and PDF text here doesn't use the pairs.
+  const features = { calt: false, kern: false }
+  const fReg = await doc.embedFont(reg, { subset: true, features })
+  const fSemi = await doc.embedFont(semi, { subset: true, features })
   const fDisp = await doc.embedFont(display, { subset: true })
   doc.setTitle(`Guest list · ${input.event.title}`)
   doc.setAuthor("Ganor")
@@ -98,8 +109,8 @@ export async function buildGuestPdf(input: GuestListInput): Promise<Uint8Array> 
       y -= 28
       // Summary tiles
       const tiles = [
-        { k: "Guests", v: String(total) },
-        { k: "Checked in", v: `${inCount} of ${total}` },
+        { k: "Guests", v: total.toLocaleString("en-NG") },
+        { k: "Checked in", v: `${inCount.toLocaleString("en-NG")} of ${total.toLocaleString("en-NG")}` },
         { k: "Ticket types", v: [...byType.entries()].map(([t, n]) => `${t} ${n}`).join(" · ") || "-" },
       ]
       const tw = (A4.w - 2 * M - 16) / 3
@@ -129,6 +140,7 @@ export async function buildGuestPdf(input: GuestListInput): Promise<Uint8Array> 
   if (total === 0) {
     page.drawText("No guests yet. Guests appear here once they buy or claim tickets.", { x: M, y: y - 14, size: 10, font: fReg, color: MUTED })
   }
+  const wide = new Map([[fReg, quick(fReg)], [fSemi, quick(fSemi)]])
   input.guests.forEach((g, i) => {
     if (y < M + 40) ({ page, y } = newPage(false))
     if (i % 2 === 0) page.drawRectangle({ x: M, y: y - rowH + 8, width: A4.w - 2 * M, height: rowH, color: SAND })
@@ -139,9 +151,11 @@ export async function buildGuestPdf(input: GuestListInput): Promise<Uint8Array> 
       const font = c.key === "Guest" || c.key === "Code" ? fSemi : fReg
       const color = c.key === "Checked in" ? (g.checkedInAt ? GREEN : MUTED) : ci === 0 ? MUTED : INK
       // With a seat column, seats, codes and times shrink to fit: cutting off their end would lose the part that matters.
+      const em = wide.get(font)!(cells[c.key]!)
       const whole = seated && (c.key === "Seat" || c.key === "Code" || c.key === "Checked in")
-      const size = whole ? Math.min(9.5, Math.max(5.6, (9.5 * (c.w - 10)) / Math.max(1, font.widthOfTextAtSize(cells[c.key]!, 9.5)))) : 9.5
-      page.drawText(fit(cells[c.key]!, font, size, c.w - (whole ? 8 : 10)), { x, y: ty, size, font, color, characterSpacing: c.key === "Code" ? (seated ? 0.2 : 0.6) : 0 } as never)
+      const size = whole ? Math.min(9.5, Math.max(5.6, (9.5 * (c.w - 10)) / Math.max(1, em * 9.5))) : 9.5
+      const max = c.w - (whole ? 8 : 10)
+      page.drawText(em * size < max * 0.97 ? cells[c.key]! : fit(cells[c.key]!, font, size, max), { x, y: ty, size, font, color, characterSpacing: c.key === "Code" ? (seated ? 0.2 : 0.6) : 0 } as never)
       x += cols[ci]!.w
     })
     y -= rowH
@@ -158,14 +172,16 @@ export async function buildGuestPdf(input: GuestListInput): Promise<Uint8Array> 
 }
 
 // RSVP answers become extra columns, one per question the host asked.
-export function guestCsv(guests: Guest[], formatTime: (iso: string) => string, questions: { key: string; label: string }[] = []) {
+export function* guestCsv(guests: Guest[], formatTime: (iso: string) => string, questions: { key: string; label: string }[] = []): Generator<string> {
   // Cells that start with = + - @ are prefixed so spreadsheet apps don't run them as formulas.
   const esc = (raw: string) => { const v = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw; return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v }
   const seated = guests.some((g) => g.seat)
   const qs = questions.filter((q) => q.key !== "email")
-  const rows = [
-    ["#", "Guest", "Phone", "Email", "Ticket type", ...(seated ? ["Seat"] : []), "Ticket code", "Order", "Checked in", ...qs.map((q) => q.label)],
-    ...guests.map((g, i) => [String(i + 1), g.name, g.phone ?? "", g.email ?? "", g.ticketType, ...(seated ? [g.seat ?? ""] : []), g.code, g.order, g.checkedInAt ? formatTime(g.checkedInAt) : "", ...qs.map((q) => g.answers?.[q.key] ?? "")]),
-  ]
-  return "﻿" + rows.map((r) => r.map(esc).join(",")).join("\r\n")
+  const line = (cells: string[]) => cells.map(esc).join(",")
+  yield "\uFEFF" + line(["#", "Guest", "Phone", "Email", "Ticket type", ...(seated ? ["Seat"] : []), "Ticket code", "Order", "Checked in", ...qs.map((q) => q.label)])
+  // 1,000 guests to a piece, so a very long list never has to sit in memory as one text.
+  for (let from = 0; from < guests.length; from += 1000) {
+    yield "\r\n" + guests.slice(from, from + 1000).map((g, i) =>
+      line([String(from + i + 1), g.name, g.phone ?? "", g.email ?? "", g.ticketType, ...(seated ? [g.seat ?? ""] : []), g.code, g.order, g.checkedInAt ? formatTime(g.checkedInAt) : "", ...qs.map((q) => g.answers?.[q.key] ?? "")])).join("\r\n")
+  }
 }

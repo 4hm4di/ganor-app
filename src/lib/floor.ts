@@ -14,6 +14,8 @@ export type FloorLevel = { id: string; name: string; w: number; h: number; items
 export type FloorPlan = { v: 1; levels: FloorLevel[] }
 export type FloorGuest = { id: string; name: string; tt: string; order: string; in: boolean; item: string | null; seat: number | null }
 export type FloorType = { id: string; name: string; price_kobo: number; quantity: number }
+// Everyone seated and the first guests waiting; `total` counts every guest.
+export type Seating = { guests: FloorGuest[]; total: number }
 export type SeatMove = { t: string; i: string | null; s: number | null }
 
 export const MARKS = [

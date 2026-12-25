@@ -16,11 +16,11 @@ const SEV: Record<string, { label: string; cls: string; icon: string }> = {
 // One list of what needs attention across Ganor, worst first.
 export default async function Watchlist() {
   const { supabase } = await requireHqPage("watch")
-  const [{ data }, { data: slugs }] = await Promise.all([
-    supabase.rpc("admin_watchlist"),
-    supabase.from("events").select("id, slug").limit(1000),
-  ])
-  const slug = new Map((slugs ?? []).map((e) => [e.id, e.slug]))
+  const { data } = await supabase.rpc("admin_watchlist")
+  // Look up only the events on the list. In groups, so the request stays short.
+  const ids = [...new Set((data ?? []).flatMap((i) => (i.event_id ? [i.event_id] : [])))]
+  const slugs = (await Promise.all(Array.from({ length: Math.ceil(ids.length / 100) }, (_, n) => supabase.from("events").select("id, slug").in("id", ids.slice(n * 100, n * 100 + 100))))).flatMap((r) => r.data ?? [])
+  const slug = new Map(slugs.map((e) => [e.id, e.slug]))
   const items = data ?? []
   const count = (s: string) => items.filter((i) => i.severity === s).length
   return (

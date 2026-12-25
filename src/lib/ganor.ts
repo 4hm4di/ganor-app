@@ -142,3 +142,6 @@ export const RATINGS_ENABLED = false // Guest ratings are built but set aside fo
 export function daysAgoIso(n: number) {
   return new Date(Date.now() - n * 86400000).toISOString()
 }
+
+// The printable guest list goes up to this many guests (about 330 pages). Bigger lists use the spreadsheet.
+export const PDF_GUESTS = 10_000

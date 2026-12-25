@@ -3,6 +3,7 @@ import { requireHqPage } from "@/lib/hq"
 import { deleteHost } from "../actions"
 import { ConfirmButton } from "@/components/ConfirmButton"
 import { Icon } from "@/components/Icon"
+import { allRows } from "@/lib/allRows"
 import { formatDate } from "@/lib/ganor"
 import { SuspendForm } from "../AdminForms"
 
@@ -11,9 +12,9 @@ export const metadata: Metadata = { title: { absolute: "Ganor" }, robots: { inde
 export default async function AdminHosts({ searchParams }: { searchParams: Promise<{ q?: string; show?: string }> }) {
   const { q = "", show = "all" } = await searchParams
   const { supabase, me } = await requireHqPage("hosts")
-  const { data } = await supabase.rpc("admin_hosts")
+  const data = await allRows((a, b) => supabase.rpc("admin_hosts").range(a, b))
   const needle = q.trim().toLowerCase()
-  const hosts = (data ?? []).filter((h) =>
+  const hosts = data.filter((h) =>
     (show === "suspended" ? h.suspended : show === "active" ? !h.suspended : true) &&
     (!needle || h.display_name.toLowerCase().includes(needle) || (h.email ?? "").toLowerCase().includes(needle)),
   )

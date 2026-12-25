@@ -15,15 +15,7 @@ const n = (kobo: number) => money.format(Math.round(kobo / 100))
 export type PlanRow = { id: string; title: string; rsvp_plan: string; plan_paid_at: string | null }
 
 export function EarningsView({ e, account, plans }: { e: Earnings; account: WalletAccount; plans: PlanRow[] }) {
-  const byEvent = Object.values(
-    e.sales.reduce<Record<string, { id: string; title: string; starts_at: string; tickets: number; sales: number; fees: number; refunds: number; take: number }>>((acc, s) => {
-      const row = (acc[s.eventId] ??= { id: s.eventId, title: s.event, starts_at: s.startsAt, tickets: 0, sales: 0, fees: 0, refunds: 0, take: 0 })
-      if (s.refunded) row.refunds += s.share
-      else { row.tickets += s.count; row.sales += s.paid; row.fees += s.fee; row.take += s.share }
-      return acc
-    }, {}),
-  ).sort((a, b) => b.take - a.take)
-
+  const byEvent = e.events
   const tiles = [
     { label: "Paid tickets", value: e.tickets, naira: false, icon: "ticket", tone: "ink", sub: "Sold for money, all time" },
     { label: "Ganor fees", value: Math.round(e.fees / 100), naira: true, icon: "percent", tone: "ink", sub: "6% + ₦100 per ticket, gateway included" },
@@ -98,7 +90,7 @@ export function EarningsView({ e, account, plans }: { e: Earnings; account: Wall
       {e.sales.length > 0 && (
         <section className="stack wallet__sec">
           <h2 className="wallet__h2"><Icon name="receipt" size={20} />Recent sales</h2>
-          <SalesList rows={e.sales.slice(0, 100).map((s) => ({
+          <SalesList rows={e.sales.map((s) => ({
             id: s.id,
             buyer: s.buyer,
             line: `${s.event} · ${s.count} ${s.count === 1 ? "ticket" : "tickets"} · ${formatDate(s.at, { day: "numeric", month: "short" })}, ${formatTime(s.at)}`,
@@ -106,7 +98,7 @@ export function EarningsView({ e, account, plans }: { e: Earnings; account: Wall
             sub: s.refunded ? "Refunded" : `Paid ${n(s.paid)}`,
             refunded: s.refunded,
           }))} />
-          {e.sales.length > 100 && <p className="small muted">The 100 latest of {e.sales.length.toLocaleString("en-NG")} sales are here. Each event&rsquo;s guest list download has all of them.</p>}
+          {e.count > e.sales.length && <p className="small muted">The {e.sales.length} latest of {e.count.toLocaleString("en-NG")} sales are here. Each event&rsquo;s guest list download has all of them.</p>}
         </section>
       )}
 

@@ -3,6 +3,7 @@ import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
 import { getHq, hqAllows, hqHome } from "@/lib/hq"
 import { Icon } from "@/components/Icon"
+import { allRows } from "@/lib/allRows"
 import { PhasePill } from "@/components/PhasePill"
 import { eventPhase, formatDate, formatTime, PHASE_LABEL, RATINGS_ENABLED, type EventPhase } from "@/lib/ganor"
 import { Figure } from "@/components/widgets/Figure"
@@ -28,13 +29,13 @@ export default async function AdminOverview() {
   if (!me) notFound()
   if (!hqAllows(me.role, "overview")) redirect(hqHome(me.role))
   const opens = (page: Parameters<typeof hqAllows>[1]) => hqAllows(me.role, page)
-  const [{ data: o }, { data: log }, { data: daily }, { data: events }, { data: watch }, { data: hosts }] = await Promise.all([
+  const [{ data: o }, { data: log }, { data: daily }, events, { data: watch }, hosts] = await Promise.all([
     supabase.rpc("admin_overview"),
     me?.can.audit ? supabase.rpc("admin_recent_actions", { p_limit: 6 }) : Promise.resolve({ data: null }),
     supabase.rpc("admin_daily", { p_days: 14 }),
-    supabase.from("events").select("id, title, slug, starts_at, ends_at, status, profiles(display_name), ticket_types(quantity, sold, on_sale)").order("starts_at").limit(1000),
+    allRows((a, b) => supabase.from("events").select("id, title, slug, starts_at, ends_at, status, profiles(display_name), ticket_types(quantity, sold, on_sale)").order("starts_at").order("id").range(a, b)),
     supabase.rpc("admin_watchlist"),
-    supabase.rpc("admin_hosts"),
+    allRows((a, b) => supabase.rpc("admin_hosts").range(a, b)),
   ])
   const sev = (k: string) => (watch ?? []).filter((w) => w.severity === k).length
   const topHosts = (hosts ?? []).filter((h) => h.tickets_sold > 0 || h.published > 0).sort((a, b) => b.tickets_sold - a.tickets_sold).slice(0, 5)

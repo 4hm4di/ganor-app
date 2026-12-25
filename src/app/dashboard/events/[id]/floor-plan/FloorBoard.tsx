@@ -51,12 +51,13 @@ function TypeSelect({ types, value, onChange }: { types: FloorType[]; value: str
 type AddKind = "table" | "rows" | "zone" | "mark"
 const ADD: { k: AddKind; label: string }[] = [{ k: "table", label: "Tables" }, { k: "rows", label: "Rows" }, { k: "zone", label: "Area" }, { k: "mark", label: "Fixtures" }]
 
-export function FloorBoard({ eventId, types, initial, initialShown, initialGuests, startTab }: {
+export function FloorBoard({ eventId, types, initial, initialShown, initialGuests, initialTotal, startTab }: {
   eventId: string
   types: FloorType[]
   initial: FloorPlan | null
   initialShown: boolean
   initialGuests: FloorGuest[]
+  initialTotal: number
   startTab: "layout" | "seats"
 }) {
   const [plan, setPlan] = useState<FloorPlan | null>(initial)
@@ -64,6 +65,8 @@ export function FloorBoard({ eventId, types, initial, initialShown, initialGuest
   const [shown, setShown] = useState(initialShown)
   const [savedShown, setSavedShown] = useState(initialShown)
   const [guests, setGuests] = useState(initialGuests)
+  // Every guest, including waiting ones this page hasn't loaded.
+  const [total, setTotal] = useState(initialTotal)
   const [tab, setTab] = useState<"layout" | "seats">(initial ? startTab : "layout")
   const [at, setAt] = useState(0)
   const [sel, setSel] = useState<string | null>(null)
@@ -219,7 +222,7 @@ export function FloorBoard({ eventId, types, initial, initialShown, initialGuest
       {tab === "layout" && lost > 0 && <div className="alert alert--warn" role="status"><Icon name="warning" /><span>{lost === 1 ? "1 seated guest loses" : `${lost} seated guests lose`} their seat when you save, because you removed it. Undo to keep it.</span></div>}
 
       {tab === "seats" ? (
-        <SeatGuests eventId={eventId} plan={plan} types={types} guests={guests} setGuests={setGuests} at={Math.min(at, plan.levels.length - 1)} setAt={setAt} shown={savedShown} />
+        <SeatGuests eventId={eventId} plan={plan} types={types} guests={guests} setGuests={setGuests} total={total} setTotal={setTotal} at={Math.min(at, plan.levels.length - 1)} setAt={setAt} shown={savedShown} />
       ) : (
         <div className="fb__grid">
           <div className="fb__main">

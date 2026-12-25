@@ -12,7 +12,7 @@ export default async function Earnings() {
   const { supabase, userId } = await getUserId()
   if (!userId) redirect("/login")
   const [earnings, { data: account }, { data: plans }] = await Promise.all([
-    hostEarnings(supabase, userId),
+    hostEarnings(supabase),
     supabase.from("payout_accounts").select("bank_name, account_number, account_name, status, status_note, paystack_subaccount_code").eq("host_id", userId).maybeSingle(),
     supabase.from("events").select("id, title, rsvp_plan, plan_paid_at").eq("host_id", userId).eq("event_kind", "rsvp").neq("rsvp_plan", "free").order("starts_at", { ascending: false }),
   ])

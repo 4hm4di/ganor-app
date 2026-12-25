@@ -10,7 +10,7 @@ import { getUserId } from "@/lib/supabase/server"
 import { CATEGORIES, lagosLocalToIso, normalizeCity, slugify } from "@/lib/ganor"
 import { isOwnImage, objectPath, type Bucket } from "@/lib/storage"
 import { dpPlanOk, parseDpFrame } from "@/lib/dp"
-import { floorPlanOk, parseFloorPlan, type SeatMove } from "@/lib/floor"
+import { floorPlanOk, parseFloorPlan, type FloorGuest, type Seating, type SeatMove } from "@/lib/floor"
 import type { Json } from "@/lib/database.types"
 
 export type FormState = { status: "idle" | "ok" | "error"; message?: string; fields?: Record<string, string> }
@@ -281,7 +281,7 @@ function readTicket(fd: FormData, kind: "paid" | "rsvp") {
   const maxPer = Number(fields.max_per_order)
   if (!fields.name || fields.name.length > 60) errors.push("Name the ticket, for example Regular or VIP.")
   if (kind === "paid" && (!Number.isFinite(price) || price < MIN_TICKET_NAIRA || price > 10_000_000)) errors.push(`Enter a price of at least ₦${MIN_TICKET_NAIRA.toLocaleString("en-NG")}. Paid-ticket events can't have free tickets; for a free event, create a Free RSVP event.`)
-  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100000) errors.push("Enter how many tickets (1 to 100,000).")
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1_000_000) errors.push("Enter how many tickets (1 to 1,000,000).")
   if (!Number.isInteger(maxPer) || maxPer < 1 || maxPer > 50) errors.push("Tickets per order must be 1 to 50.")
   return { fields, errors, price_kobo: Math.round(price * 100), quantity, maxPer }
 }
@@ -393,6 +393,20 @@ export async function seatGuests(eventId: string, moves: SeatMove[]): Promise<{ 
   const { error } = await supabase.rpc("seat_guests", { p_event: eventId, p_moves: moves.map((m) => ({ t: String(m.t), i: m.i, s: m.s })) })
   if (error) return { ok: false, message: dbMessage(error, "That didn't save. Try again later.") }
   return { ok: true }
+}
+
+// The seating screen holds everyone seated and the first few thousand waiting. These reach the rest.
+export async function findGuests(eventId: string, name: string): Promise<FloorGuest[]> {
+  const { supabase } = await requireHost()
+  const q = String(name).trim().slice(0, 80)
+  if (q.length < 2) return []
+  const { data } = await supabase.rpc("seating_guests", { p_event: eventId, p_find: q })
+  return (data as unknown as Seating | null)?.guests ?? []
+}
+export async function loadSeating(eventId: string): Promise<Seating | null> {
+  const { supabase } = await requireHost()
+  const { data } = await supabase.rpc("seating_guests", { p_event: eventId })
+  return data as unknown as Seating | null
 }
 
 export async function saveHostLogo(url: string): Promise<{ ok: boolean; message?: string }> {

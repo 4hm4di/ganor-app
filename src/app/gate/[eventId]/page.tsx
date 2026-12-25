@@ -36,9 +36,9 @@ export default async function ScanPage({ params, searchParams }: { params: Promi
     const { data: e } = await authed.from("events").select("id, title, starts_at, ends_at, status, venue_name, host_id").eq("id", eventId).maybeSingle()
     const staff = (await authed.rpc("is_staff")).data === true
     if (!e || (e.host_id !== userId && !staff)) return null
-    const { data: rows } = await authed.from("tickets").select("checked_in_at, orders!inner(status)").eq("event_id", eventId).eq("orders.status", "paid")
+    const n = (await authed.rpc("gate_totals", { p_event: eventId })).data as { checked_in: number; total: number } | null
     return {
-      event: { id: e.id, title: e.title, starts_at: e.starts_at, venue: e.venue_name, checked_in: (rows ?? []).filter((r) => r.checked_in_at).length, total: (rows ?? []).length },
+      event: { id: e.id, title: e.title, starts_at: e.starts_at, venue: e.venue_name, checked_in: n?.checked_in ?? 0, total: n?.total ?? 0 },
       who: e.host_id === userId ? "Host" : "Ganor staff",
       mode: "host",
       state: checkInState(e),

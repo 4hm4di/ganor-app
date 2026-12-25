@@ -31,7 +31,7 @@ import { PhasePill, SALES_WAITING_LABEL } from "@/components/PhasePill"
 import { SalesNotice } from "@/components/SalesNotice"
 import type { SalesState } from "@/lib/sales"
 import { BackLink } from "@/components/BackLink"
-import { eventLocked, eventPhase, PHASE_LABEL, feeKobo, formatDate, formatNaira, formatTime, isoToLagosLocal, checkInState, checkInClosesAt } from "@/lib/ganor"
+import { eventLocked, eventPhase, PHASE_LABEL, feeKobo, formatDate, formatNaira, formatTime, isoToLagosLocal, checkInState, checkInClosesAt, PDF_GUESTS } from "@/lib/ganor"
 
 
 const ERRORS: Record<string, string> = {
@@ -52,7 +52,7 @@ export type ToolsGuest = { name: string; ticket: string; in: boolean }
 const dayLabel = (d: string) => formatDate(`${d}T12:00:00Z`, { day: "numeric", month: "short" })
 const hourLabel = (h: number) => `${((h + 11) % 12) + 1}${h < 12 ? "am" : "pm"}`
 
-export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanHours, daysLeft, hasContact, team = [], sales, hqNote }: { hqNote?: { note: string; created_at: string } | null; sales?: SalesState; team?: { display_name: string; active: boolean }[]; hasContact: boolean; ev: ToolsEvent; userId: string; publicUrl: string; sp: { again?: string; created?: string; published?: string; error?: string; upgraded?: string }; guests: ToolsGuest[]; daily: { day: string; count: number }[]; scanHours: { hour: number; count: number }[]; daysLeft: number }) {
+export function EventToolsView({ ev, userId, publicUrl, sp, guests, guestCount, checkedIn, daily, scanHours, daysLeft, hasContact, team = [], sales, hqNote }: { hqNote?: { note: string; created_at: string } | null; sales?: SalesState; team?: { display_name: string; active: boolean }[]; hasContact: boolean; ev: ToolsEvent; userId: string; publicUrl: string; sp: { again?: string; created?: string; published?: string; error?: string; upgraded?: string }; guests: ToolsGuest[]; guestCount: number; checkedIn: number; daily: { day: string; count: number }[]; scanHours: { hour: number; count: number }[]; daysLeft: number }) {
   const hasFree = ev.ticket_types.some((t) => t.price_kobo === 0)
   const publicPath = `/e/${ev.slug}`
   const tickets = ev.ticket_types ?? []
@@ -70,7 +70,6 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanH
 
   const freeOnly = tickets.length > 0 && tickets.every((t) => t.price_kobo === 0)
   const fortnight = daily.reduce((n, d) => n + d.count, 0)
-  const checkedIn = guests.filter((g) => g.in).length
   const phase = eventPhase(ev, tickets)
   // A projection only means something for an event that is selling: not a draft, not ended,
   // not one with nothing sold yet, and not paid tickets that can’t be bought yet.
@@ -124,7 +123,7 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanH
         {locked && (
           <article className="card" id="again" data-reveal style={{ gridColumn: "1 / -1" }}>
             <header className="card__head"><h2 className="card__title"><Icon name="lock" />{phase === "cancelled" ? "This event is closed" : "This event has ended"}</h2></header>
-            <RunAgain id={ev.id} rsvp={ev.event_kind === "rsvp"} plan={ev.rsvp_plan} guests={guests.length} />
+            <RunAgain id={ev.id} rsvp={ev.event_kind === "rsvp"} plan={ev.rsvp_plan} guests={guestCount} />
           </article>
         )}
         <article className="card card--sales" data-reveal>
@@ -151,7 +150,7 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanH
           <header className="card__head"><h2 className="card__title"><Icon name="qr-code" />Gate check-in</h2><span className={`card__tag${gateState === "open" ? " card__tag--ok" : ""}`}>{gateState === "open" ? "Open" : gateState === "draft" ? "After publish" : "Closed"}</span></header>
           {scanHours.length > 0 ? (
             <>
-              <p className="card__big"><Figure value={checkedIn} /><small>of {guests.length.toLocaleString("en-NG")} in</small></p>
+              <p className="card__big"><Figure value={checkedIn} /><small>of {guestCount.toLocaleString("en-NG")} in</small></p>
               <BarChart points={scanHours.map((h) => ({ label: hourLabel(h.hour), sub: `${hourLabel(h.hour)}–${hourLabel((h.hour + 1) % 24)}`, value: h.count }))} unit="scanned in" color="var(--ganor-success)" />
             </>
           ) : (
@@ -216,30 +215,32 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanH
         </article>}
 
         <article className="card card--guests" id="guests" data-reveal>
-          <header className="card__head"><h2 className="card__title"><Icon name="users" />Guest list</h2><span className="card__tag">{sold} {sold === 1 ? "guest" : "guests"}</span></header>
+          <header className="card__head"><h2 className="card__title"><Icon name="users" />Guest list</h2><span className="card__tag">{guestCount.toLocaleString("en-NG")} {guestCount === 1 ? "guest" : "guests"}</span></header>
           {guests.length > 0 ? (
             <ul className="guests">
-              {guests.slice(0, 5).map((g, i) => (
+              {guests.map((g, i) => (
                 <li key={i}>
                   <span className="av">{initials(g.name)}</span>
                   <span><b>{g.name}</b><small>{g.ticket}</small></span>
                   {g.in ? <span className="ok"><Icon name="check-circle" />In</span> : <span className="wait"><Icon name="clock" />Not yet</span>}
                 </li>
               ))}
-              {guests.length > 5 && <li className="guests__more"><span /><span><small>+ {guests.length - 5} more in the download</small></span></li>}
+              {guestCount > guests.length && <li className="guests__more"><span /><span><small>+ {(guestCount - guests.length).toLocaleString("en-NG")} more in the download</small></span></li>}
             </ul>
           ) : (
             <ul className="guests">
               <li className="guests__empty"><span className="av"><Icon name="users" /></span><span><b>No guests yet</b><small>Guests show up here as they get tickets.</small></span></li>
             </ul>
           )}
-          <div className="meter"><i style={{ "--p": guests.length ? checkedIn / guests.length : 0 } as CSSProperties} /></div>
-          <p className="card__foot card__foot--plain"><span>{checkedIn}</span>&nbsp;of {guests.length} checked in</p>
-          {guests.length > 0 && <ResendTicket eventId={ev.id} eventTitle={ev.title} />}
+          <div className="meter"><i style={{ "--p": guestCount ? checkedIn / guestCount : 0 } as CSSProperties} /></div>
+          <p className="card__foot card__foot--plain"><span>{checkedIn.toLocaleString("en-NG")}</span>&nbsp;of {guestCount.toLocaleString("en-NG")} checked in</p>
+          {guestCount > 0 && <ResendTicket eventId={ev.id} eventTitle={ev.title} />}
           <div className="dl">
-            <a className="dl__btn" href={`/dashboard/events/${ev.id}/guests?format=pdf`} download>
-              <Icon name="doc" size={18} /><span><b>Guest list PDF</b><small>Ganor branded, ready to print</small></span>
-            </a>
+            {guestCount > PDF_GUESTS
+              ? <span className="dl__btn is-off"><Icon name="doc" size={18} /><span><b>Guest list PDF</b><small>For up to {PDF_GUESTS.toLocaleString("en-NG")} guests. Use the spreadsheet.</small></span></span>
+              : <a className="dl__btn" href={`/dashboard/events/${ev.id}/guests?format=pdf`} download>
+                <Icon name="doc" size={18} /><span><b>Guest list PDF</b><small>Ganor branded, ready to print</small></span>
+              </a>}
             <a className="dl__btn" href={`/dashboard/events/${ev.id}/guests?format=csv`} download>
               <Icon name="receipt" size={18} /><span><b>Spreadsheet</b><small>CSV for Excel or Sheets</small></span>
             </a>
@@ -300,7 +301,7 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanH
             <div className="fb__card">
               <FloorMap plan={floor} types={tickets} />
               <div className="fb__cardside">
-                {floorSeats > 0 && <p className="card__big"><Figure value={seated} /><small>of {guests.length.toLocaleString("en-NG")} guests seated</small></p>}
+                {floorSeats > 0 && <p className="card__big"><Figure value={seated} /><small>of {guestCount.toLocaleString("en-NG")} guests seated</small></p>}
                 <p className="small muted">{floorSeats > 0 ? `${floorSeats.toLocaleString("en-NG")} seats` : "Open areas, no seats"}{floor.levels.length > 1 ? ` on ${floor.levels.length} floors` : ""}. {ev.floor_plans?.shown ? "Guests see the plan on your event page and their seat on their ticket." : "Guests don\u2019t see it until you turn on Show to guests."}</p>
                 <div className="actions" style={{ gap: 8 }}>
                   {!locked && <Link href={`/dashboard/events/${ev.id}/floor-plan`} className="btn btn--ghost btn--sm btn--plain"><Icon name="pen" size={18} />Edit plan</Link>}

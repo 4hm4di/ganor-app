@@ -1,7 +1,7 @@
 "use client"
 
-import { useMemo, useState, type Dispatch, type SetStateAction } from "react"
-import { seatGuests } from "../../../actions"
+import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react"
+import { findGuests, loadSeating, seatGuests } from "../../../actions"
 import { FloorCanvas, tonesFor } from "@/components/FloorCanvas"
 import { FloorLegend, FloorPrint, FloorTabs } from "@/components/FloorMap"
 import { Icon } from "@/components/Icon"
@@ -9,14 +9,18 @@ import { toast } from "@/lib/toast"
 import { autoSeat, findItem, firstFree, isSeated, itemTitle, placeName, planSeats, seatCount, seatName, takenSeats, type FloorGuest, type FloorPlan, type FloorType, type SeatMove } from "@/lib/floor"
 
 const LIST = 60
+// Seat changes go to the database in groups of this size.
+const GROUP = 3000
 
 // Seat guests by hand (pick a guest, then a table, or the other way round) or all at once.
-export function SeatGuests({ eventId, plan, types, guests, setGuests, at, setAt, shown }: {
+export function SeatGuests({ eventId, plan, types, guests, setGuests, total, setTotal, at, setAt, shown }: {
   eventId: string
   plan: FloorPlan
   types: FloorType[]
   guests: FloorGuest[]
   setGuests: Dispatch<SetStateAction<FloorGuest[]>>
+  total: number
+  setTotal: Dispatch<SetStateAction<number>>
   at: number
   setAt: (n: number) => void
   shown: boolean
@@ -34,22 +38,31 @@ export function SeatGuests({ eventId, plan, types, guests, setGuests, at, setAt,
 
   const seats = planSeats(plan)
   const seated = guests.filter((g) => g.item).length
-  const waiting = guests.length - seated
+  const waiting = Math.max(0, total - seated)
+  const partial = guests.length < total
   const found = sel ? findItem(plan, sel) : null
   const table = found && isSeated(found.item) ? found.item : null
   const chairs = table ? taken.get(table.id) : undefined
   const guest = who ? guests.find((g) => g.id === who) ?? null : null
 
   // Show the change straight away; put it back if it doesn't save.
-  async function apply(moves: SeatMove[], okText?: string) {
+  async function apply(moves: SeatMove[], okText?: string, base = guests) {
     if (!moves.length || busy) return false
     const by = new Map(moves.map((m) => [m.t, m]))
-    const old = new Map(guests.filter((g) => by.has(g.id)).map((g) => [g.id, g]))
+    const old = new Map(base.filter((g) => by.has(g.id)).map((g) => [g.id, g]))
     setGuests((gs) => gs.map((g) => { const m = by.get(g.id); return m ? { ...g, item: m.i, seat: m.s } : g }))
     setBusy(true)
-    const res = await seatGuests(eventId, moves).catch(() => ({ ok: false, message: "That didn't save. Check your connection and try again." }))
+    for (let n = 0; n < moves.length; n += GROUP) {
+      const res = await seatGuests(eventId, moves.slice(n, n + GROUP)).catch(() => ({ ok: false, message: "That didn't save. Check your connection and try again." }))
+      if (res.ok) continue
+      // Groups already saved stay; the rest go back.
+      const undo = new Set(moves.slice(n).map((m) => m.t))
+      setGuests((gs) => gs.map((g) => (undo.has(g.id) ? old.get(g.id) ?? g : g)))
+      setBusy(false)
+      toast(res.message ?? "That didn't save.", "error")
+      return false
+    }
     setBusy(false)
-    if (!res.ok) { setGuests((gs) => gs.map((g) => old.get(g.id) ?? g)); toast(res.message ?? "That didn't save.", "error"); return false }
     if (okText) toast(okText)
     return true
   }
@@ -75,14 +88,41 @@ export function SeatGuests({ eventId, plan, types, guests, setGuests, at, setAt,
     }
     setWho(who === g.id ? null : g.id)
   }
-  function everyone() {
-    const { moves, left } = autoSeat(plan, guests)
-    if (!moves.length) return toast(waiting ? "No free seats match the guests who are waiting." : "Everyone has a seat.", waiting ? "error" : "ok")
-    void apply(moves, left ? `${moves.length} seated. ${left} still need a seat: add tables, or open some to any ticket.` : `${moves.length} ${moves.length === 1 ? "guest" : "guests"} seated.`)
+  // At a very big event only some of the waiting guests are loaded, so it seats those, loads more, and goes on until the seats or the guests run out.
+  async function everyone() {
+    let now = guests, all = total, done = 0
+    for (;;) {
+      const { moves } = autoSeat(plan, now)
+      if (!moves.length) break
+      if (!(await apply(moves, undefined, now))) return
+      done += moves.length
+      if (now.length >= all) break
+      setBusy(true)
+      const more = await loadSeating(eventId).catch(() => null)
+      setBusy(false)
+      if (!more) break
+      now = more.guests; all = more.total
+      setGuests(now); setTotal(all)
+    }
+    if (!done) return toast(waiting ? "No free seats match the guests who are waiting." : "Everyone has a seat.", waiting ? "error" : "ok")
+    const left = Math.max(0, waiting - done), n = (x: number) => x.toLocaleString("en-NG")
+    toast(left ? `${n(done)} seated. ${n(left)} still need a seat: add tables, or open some to any ticket.` : `${n(done)} ${done === 1 ? "guest" : "guests"} seated.`)
   }
 
   const term = q.trim().toLowerCase()
+  // Names that aren't loaded yet are looked up in the database a moment after typing stops.
+  useEffect(() => {
+    if (!partial || term.length < 2) return
+    const t = setTimeout(() => {
+      findGuests(eventId, term).then((found) => setGuests((gs) => {
+        const have = new Set(gs.map((g) => g.id)), add = found.filter((g) => !have.has(g.id))
+        return add.length ? [...gs, ...add] : gs
+      })).catch(() => {})
+    }, 300)
+    return () => clearTimeout(t)
+  }, [term, partial, eventId, setGuests])
   const rows = guests.filter((g) => (term ? g.name.toLowerCase().includes(term) : list === "all" || !g.item))
+  const more = (term ? rows.length : list === "all" ? total : waiting) - Math.min(LIST, rows.length)
   const level = plan.levels[at] ?? plan.levels[0]
 
   if (!seats) return <div className="card"><p className="muted">This plan has no seats yet. Add tables or rows in Layout first. Guests with open areas don&rsquo;t need seats.</p></div>
@@ -118,8 +158,8 @@ export function SeatGuests({ eventId, plan, types, guests, setGuests, at, setAt,
           </section>
         ) : (
           <section className="card fb__panel">
-            <p className="fb__count"><b>{seated.toLocaleString("en-NG")}</b> of {guests.length.toLocaleString("en-NG")} guests seated<small>{seats.toLocaleString("en-NG")} seats on the plan</small></p>
-            <div className="meter"><i style={{ transform: `scaleX(${guests.length ? seated / guests.length : 0})` }} /></div>
+            <p className="fb__count"><b>{seated.toLocaleString("en-NG")}</b> of {total.toLocaleString("en-NG")} guests seated<small>{seats.toLocaleString("en-NG")} seats on the plan</small></p>
+            <div className="meter"><i style={{ transform: `scaleX(${total ? seated / total : 0})` }} /></div>
             <button type="button" className="btn btn--primary btn--sm btn--plain btn--block" onClick={everyone} disabled={busy || !waiting}>{waiting ? "Seat everyone who\u2019s waiting" : "Everyone has a seat"}</button>
             <p className="small muted">Fills tables kept for each ticket type first, and keeps people on one order together.</p>
             {seated > 0 && (
@@ -138,7 +178,7 @@ export function SeatGuests({ eventId, plan, types, guests, setGuests, at, setAt,
           {!term && (
             <div className="dpe__seg" role="group" aria-label="Which guests">
               <button type="button" aria-pressed={list === "wait"} className={list === "wait" ? "is-on" : ""} onClick={() => setList("wait")}>Waiting ({waiting.toLocaleString("en-NG")})</button>
-              <button type="button" aria-pressed={list === "all"} className={list === "all" ? "is-on" : ""} onClick={() => setList("all")}>All ({guests.length.toLocaleString("en-NG")})</button>
+              <button type="button" aria-pressed={list === "all"} className={list === "all" ? "is-on" : ""} onClick={() => setList("all")}>All ({total.toLocaleString("en-NG")})</button>
             </div>
           )}
           {rows.length ? (
@@ -152,7 +192,7 @@ export function SeatGuests({ eventId, plan, types, guests, setGuests, at, setAt,
                   </button>
                 </li>
               ))}
-              {rows.length > LIST && <li className="small muted">+ {(rows.length - LIST).toLocaleString("en-NG")} more. Search by name to find them.</li>}
+              {more > 0 && <li className="small muted">+ {more.toLocaleString("en-NG")} more. {term ? "Type more of the name to narrow it down." : "Search by name to find them."}</li>}
             </ul>
           ) : <p className="card__empty"><Icon name="users" size={18} /> {term ? "No guest with that name." : guests.length ? "Everyone has a seat." : "No guests yet. They show up here as they get tickets."}</p>}
         </section>

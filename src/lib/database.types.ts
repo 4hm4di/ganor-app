@@ -316,7 +316,12 @@ export type Database = {
       host_unlock_staff: { Args: { p_staff: string }; Returns: undefined }
       save_floor_plan: { Args: { p_event: string; p_plan: Json | null; p_shown: boolean }; Returns: Json }
       seat_guests: { Args: { p_event: string; p_moves: Json }; Returns: Json }
-      floor_guests: { Args: { p_event: string }; Returns: Json }
+      seating_guests: { Args: { p_event: string; p_wait?: number; p_find?: string }; Returns: Json }
+      event_guest_stats: { Args: { p_event: string }; Returns: Json }
+      gate_totals: { Args: { p_event: string }; Returns: Json }
+      guest_rows: { Args: { p_event: string; p_from: string; p_to?: string }; Returns: Json }
+      host_earnings: { Args: { p_latest?: number }; Returns: Json }
+      admin_rating_counts: { Args: { p_since: string }; Returns: { event_id: string; orders: number; agreed: number; links: number; ratings: number }[] }
       claim_host_welcome: { Args: { p_release?: boolean }; Returns: boolean }
       paystack_charge_success: { Args: { p_key: string; p_reference: string; p_amount_kobo: number; p_currency: string }; Returns: string }
       staff_logout: { Args: { p_token: string }; Returns: undefined }

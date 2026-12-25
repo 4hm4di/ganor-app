@@ -20,15 +20,17 @@ export type FloorPdfInput = {
   types: { id: string; name: string }[]
   // Left out: the empty plan. Given: taken seats are filled in, and a list of who sits where follows.
   guests?: FloorGuest[]
+  // Every guest, when more are waiting than the list holds.
+  total?: number
 }
 
 // One landscape A4 page per floor, drawn from the same shapes as the board, then the seating list.
-export async function buildFloorPdf({ event, plan, types, guests }: FloorPdfInput): Promise<Uint8Array> {
+export async function buildFloorPdf({ event, plan, types, guests, total = 0 }: FloorPdfInput): Promise<Uint8Array> {
   const doc = await PDFDocument.create()
   doc.registerFontkit(fontkit)
   const [reg, semi, display] = await Promise.all(["Inter-Regular.ttf", "Inter-SemiBold.ttf", "GanorSora-ExtraBold.ttf"].map((f) => readFile(path.join(fontDir, f))))
-  const fReg = await doc.embedFont(reg!, { subset: true })
-  const fSemi = await doc.embedFont(semi!, { subset: true })
+  const fReg = await doc.embedFont(reg!, { subset: true, features: { calt: false, kern: false } })
+  const fSemi = await doc.embedFont(semi!, { subset: true, features: { calt: false, kern: false } })
   const fDisp = await doc.embedFont(display!, { subset: true })
   doc.setTitle(`Floor plan · ${event.title}`)
   doc.setAuthor("Ganor")
@@ -148,11 +150,13 @@ export async function buildFloorPdf({ event, plan, types, guests }: FloorPdfInpu
       }
       y -= 10
     }
-    const wait = guests.filter((g) => !g.item)
+    const wait = guests.filter((g) => !g.item).slice(0, 3000)
+    const waiting = Math.max(wait.length, total - guests.filter((g) => g.item).length)
     if (!taken.size) line("", "No one has a seat yet.")
     if (planSeats(plan) && wait.length) {
-      next(46); line("", "Not seated yet", true, String(wait.length)); y -= 3
+      next(46); line("", "Not seated yet", true, waiting.toLocaleString("en-NG")); y -= 3
       for (const g of wait) { next(14); line("", g.name, false, fit(typeName.get(g.tt) ?? "", fReg, 8.5, 70)) }
+      if (waiting > wait.length) { next(14); line("", `and ${(waiting - wait.length).toLocaleString("en-NG")} more. See the guest list spreadsheet.`) }
     }
   }
 

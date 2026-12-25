@@ -733,6 +733,7 @@ html.is-locked { overflow: hidden; }
 .dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 @media (max-width: 420px) { .dl { grid-template-columns: 1fr; } }
 .dl__btn { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--ganor-sand); color: var(--text); text-decoration: none; transition: background-color 150ms ease, transform 140ms var(--ganor-ease-out); }
+.dl__btn.is-off { opacity: 0.6; cursor: default; }
 .dl__btn:active { transform: scale(0.98); }
 @media (hover: hover) and (pointer: fine) { .dl__btn:hover { background: #EDE6D6; } }
 .dl__btn .i { color: var(--accent-text); flex: none; }

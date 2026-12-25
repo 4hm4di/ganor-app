@@ -18,13 +18,13 @@ export default async function StaffRatings() {
   const { supabase } = await requireHqPage("ratings")
 
   const { since, now } = lastSixtyDays()
-  const [{ data: events }, { data: orders }, { data: invites }, { data: reports }] = await Promise.all([
+  const [{ data: events }, { data: counts }, { data: invites }, { data: reports }] = await Promise.all([
     supabase.from("events").select("id, title, slug, starts_at, ends_at, profiles(display_name)").eq("status", "published").lt("starts_at", now).gte("starts_at", since).order("starts_at", { ascending: false }),
-    supabase.from("orders").select("id, event_id, status, total_kobo, rating_consent").eq("status", "paid"),
+    supabase.rpc("admin_rating_counts", { p_since: since }),
     supabase.from("review_invites").select("id, event_id, order_id, attended, sent_at, expires_at, revoked_at, orders(buyer_name, buyer_phone)").order("created_at", { ascending: false }),
     supabase.from("review_reports").select("id, reason, created_at, review_id, event_reviews(id, rating, comment, display_name, status)").is("resolved_at", null).order("created_at"),
   ])
-  const { data: reviewed } = await supabase.from("event_reviews").select("id, event_id")
+  const byEvent = new Map((counts ?? []).map((c) => [c.event_id, c]))
   const ended = (events ?? []).filter((e) => new Date(e.ends_at ?? e.starts_at) < new Date())
 
   return (
@@ -36,9 +36,8 @@ export default async function StaffRatings() {
           <p className="small muted">Only paid orders that ticked the rating box at checkout get a link, one per WhatsApp number per event. Links work for 14 days. Send once, about 2 hours after the event ends (or 10:00 the next morning for late events).</p>
           {ended.length === 0 && <p className="muted">No published events have ended in the last 60 days.</p>}
           {ended.map((e) => {
-            const evOrders = (orders ?? []).filter((o) => o.event_id === e.id && o.total_kobo > 0)
+            const c = byEvent.get(e.id)
             const evInvites = (invites ?? []).filter((i) => i.event_id === e.id)
-            const evReviews = (reviewed ?? []).filter((r) => r.event_id === e.id).length
             const host = (e.profiles as unknown as { display_name: string } | null)?.display_name
             return (
               <article key={e.id} className="staffev">
@@ -47,12 +46,12 @@ export default async function StaffRatings() {
                     <b>{e.title}</b>
                     <small>{formatDate(e.starts_at)} · {host} · <Link href={`/e/${e.slug}`}>event page</Link></small>
                   </div>
-                  <p className="small muted">{evOrders.length} paid orders · {evOrders.filter((o) => o.rating_consent).length} agreed · {evInvites.length} links · {evReviews} ratings</p>
+                  <p className="small muted">{(c?.orders ?? 0).toLocaleString("en-NG")} paid orders · {(c?.agreed ?? 0).toLocaleString("en-NG")} agreed · {(c?.links ?? 0).toLocaleString("en-NG")} links · {(c?.ratings ?? 0).toLocaleString("en-NG")} ratings</p>
                 </header>
                 <CreateLinks eventId={e.id} />
                 {evInvites.length > 0 && (
                   <details>
-                    <summary className="small">Links already created ({evInvites.length})</summary>
+                    <summary className="small">{(c?.links ?? 0) > evInvites.length ? `The newest ${evInvites.length} of ${(c?.links ?? 0).toLocaleString("en-NG")} links` : `Links already created (${evInvites.length})`}</summary>
                     <ul className="sendlist">
                       {evInvites.map((i) => {
                         const o = i.orders as unknown as { buyer_name: string; buyer_phone: string } | null

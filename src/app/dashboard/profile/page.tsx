@@ -23,7 +23,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
     supabase.from("profiles").select("*").eq("id", userId).single(),
     supabase.from("host_contacts").select("phone").eq("host_id", userId).maybeSingle(),
     supabase.from("payout_accounts").select("account_type, business_name, bank_code, bank_name, account_number, account_name, settlement_email, settlement_phone, status, status_note").eq("host_id", userId).maybeSingle(),
-    hostEarnings(supabase, userId),
+    hostEarnings(supabase, 0),
     listBanks(),
   ])
 
