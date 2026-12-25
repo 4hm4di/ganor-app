@@ -10,7 +10,7 @@ import { formatNaira } from "@/lib/ganor"
 import type { TicketTypeRow } from "@/lib/database.types"
 
 // One row of the Ticket types card: same layout and switch as the landing page, plus an edit pencil.
-export function TicketRow({ t, kind = "paid" }: { t: TicketTypeRow; kind?: "paid" | "rsvp" }) {
+export function TicketRow({ t, kind = "paid", locked = false }: { t: TicketTypeRow; kind?: "paid" | "rsvp"; locked?: boolean }) {
   const [editing, setEditing] = useState(false)
   const [why, setWhy] = useState(false)
   const [onSale, setOnSale] = useOptimistic(t.on_sale)
@@ -35,7 +35,7 @@ export function TicketRow({ t, kind = "paid" }: { t: TicketTypeRow; kind?: "paid
           <b>{t.name}</b>
           <small>{formatNaira(t.price_kobo)} · {t.sold} of {t.quantity} sold</small>
         </span>
-        <span className="types__end">
+        {!locked && <span className="types__end">
           <button type="button" className="iconbtn" onClick={() => setEditing(true)} aria-label={`Edit ${t.name}`}><Icon name="pen" size={18} /></button>
           <button
             type="button"
@@ -45,7 +45,7 @@ export function TicketRow({ t, kind = "paid" }: { t: TicketTypeRow; kind?: "paid
             aria-label={`${t.name} tickets on sale`}
             onClick={toggle}
           ><i /></button>
-        </span>
+        </span>}
       </li>
     )
   }

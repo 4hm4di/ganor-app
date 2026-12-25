@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { FloorCanvas, tonesFor } from "./FloorCanvas"
 import type { FloorPlan } from "@/lib/floor"
+import { Icon } from "./Icon"
 
 export function FloorTabs({ plan, at, onPick }: { plan: FloorPlan; at: number; onPick: (n: number) => void }) {
   if (plan.levels.length < 2) return null
@@ -25,15 +26,25 @@ export function FloorLegend({ plan, types, notes }: { plan: FloorPlan; types: { 
   )
 }
 
-// The plan as guests see it: on the event page, and on their ticket with their own seat marked.
-export function FloorMap({ plan, types, mine, mineType }: { plan: FloorPlan; types: { id: string; name: string }[]; mine?: { item: string; seat: number }[]; mineType?: string[] }) {
-  const own = mine?.[0]?.item
-  const [at, setAt] = useState(() => Math.max(0, plan.levels.findIndex((l) => l.items.some((i) => (own ? i.id === own : i.k !== "mark" && !!i.tt && !!mineType?.includes(i.tt))))))
+// The plan to look at: on the event page and the host's event tools.
+export function FloorMap({ plan, types }: { plan: FloorPlan; types: { id: string; name: string }[] }) {
+  const [at, setAt] = useState(0)
   const level = plan.levels[at] ?? plan.levels[0]
   return (
     <div className="fp__wrap">
       <FloorTabs plan={plan} at={at} onPick={setAt} />
-      <FloorCanvas key={level.id} level={level} tones={tonesFor(types)} label={`Floor plan: ${level.name}`} mine={mine} mineType={mineType} foot={<FloorLegend plan={plan} types={types} />} />
+      <FloorCanvas key={level.id} level={level} tones={tonesFor(types)} label={`Floor plan: ${level.name}`} foot={<FloorLegend plan={plan} types={types} />} />
+    </div>
+  )
+}
+
+// The plan as a PDF: opens in a new tab, ready to print or save. With names, it adds who sits where.
+export function FloorPrint({ eventId, seats }: { eventId: string; seats: boolean }) {
+  const href = `/dashboard/events/${eventId}/floor-plan/pdf`
+  return (
+    <div className="dl fp__print">
+      <a className="dl__btn" href={href} target="_blank" rel="noopener"><Icon name="doc" size={18} /><span><b>Print or save as PDF</b><small>The floor plan</small></span></a>
+      {seats && <a className="dl__btn" href={`${href}?names=1`} target="_blank" rel="noopener"><Icon name="users" size={18} /><span><b>With guest names</b><small>Plan, then who sits where</small></span></a>}
     </div>
   )
 }

@@ -3,7 +3,7 @@
 import { useMemo, useState, type Dispatch, type SetStateAction } from "react"
 import { seatGuests } from "../../../actions"
 import { FloorCanvas, tonesFor } from "@/components/FloorCanvas"
-import { FloorLegend, FloorTabs } from "@/components/FloorMap"
+import { FloorLegend, FloorPrint, FloorTabs } from "@/components/FloorMap"
 import { Icon } from "@/components/Icon"
 import { toast } from "@/lib/toast"
 import { autoSeat, findItem, firstFree, isSeated, itemTitle, placeName, planSeats, seatCount, seatName, takenSeats, type FloorGuest, type FloorPlan, type FloorType, type SeatMove } from "@/lib/floor"
@@ -128,6 +128,7 @@ export function SeatGuests({ eventId, plan, types, guests, setGuests, at, setAt,
                 {armed ? "Tap again to clear all" : "Clear all seats"}
               </button>
             )}
+            <FloorPrint eventId={eventId} seats />
           </section>
         )}
         <section className="card fb__panel" aria-label="Guests">

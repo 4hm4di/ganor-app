@@ -1,17 +1,17 @@
 "use client"
 
 import { memo, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
-import { itemSize, itemTitle, longBody, rowLetter, roundRadius, seatCount, seatName, seatRadius, seatSpots, isSeated, type FloorItem, type FloorLevel } from "@/lib/floor"
+import { itemSize, itemTitle, longBody, rowLetter, roundRadius, seatCount, seatRadius, seatSpots, type FloorItem, type FloorLevel } from "@/lib/floor"
 
 // Ticket type -> colour slot (0 to 5). Anything not tied to a ticket type is neutral.
 export type Tones = Map<string, number>
 export const tonesFor = (types: { id: string }[]): Tones => new Map(types.map((t, i) => [t.id, i % 6]))
 const toneOf = (i: FloorItem, tones: Tones) => (i.k === "mark" || !i.tt ? undefined : tones.get(i.tt))
 
-type ShapeProps = { item: FloorItem; tone?: number; fs: number; selected?: boolean; taken?: ReadonlyMap<number, unknown>; mine?: number; hot?: number | null; dim?: boolean }
+type ShapeProps = { item: FloorItem; tone?: number; fs: number; selected?: boolean; taken?: ReadonlyMap<number, unknown> }
 
 // One table, block, area or fixture, drawn around its own centre.
-const Shape = memo(function Shape({ item, tone, fs, selected, taken, mine, hot, dim }: ShapeProps) {
+const Shape = memo(function Shape({ item, tone, fs, selected, taken }: ShapeProps) {
   const s = itemSize(item)
   const label = (max: number, y = 0, size = fs) => {
     const t = item.name
@@ -26,7 +26,7 @@ const Shape = memo(function Shape({ item, tone, fs, selected, taken, mine, hot, 
   else {
     const spots = seatSpots(item)
     const seats = spots.map((p, n) => (
-      <circle key={n} className={`fp__s${taken?.has(n + 1) ? " is-taken" : ""}${mine === n + 1 ? " is-mine" : ""}${hot === n + 1 ? " is-hot" : ""}`} cx={p.x} cy={p.y} r={seatRadius} />
+      <circle key={n} className={`fp__s${taken?.has(n + 1) ? " is-taken" : ""}`} cx={p.x} cy={p.y} r={seatRadius} />
     ))
     if (item.k === "rows") {
       const letters = Array.from({ length: item.rows }, (_, r) => {
@@ -43,7 +43,7 @@ const Shape = memo(function Shape({ item, tone, fs, selected, taken, mine, hot, 
     }
   }
   return (
-    <g className={`fp__in${dim ? " is-dim" : ""}`} data-tone={tone}>
+    <g className="fp__in" data-tone={tone}>
       {selected && <rect className="fp__sel" x={-s.w / 2 - 6} y={-s.h / 2 - 6} width={s.w + 12} height={s.h + 12} rx={18} />}
       {/* A generous invisible target, so small tables are easy to tap. */}
       <rect className="fp__hit" x={-s.w / 2 - 4} y={-s.h / 2 - 4} width={s.w + 8} height={s.h + 8} rx={14} />
@@ -67,10 +67,6 @@ export type CanvasProps = {
   // Which items can be picked (all, when left out).
   canPick?: (i: FloorItem) => boolean
   taken?: ReadonlyMap<string, ReadonlyMap<number, unknown>>
-  // The guest's own seat, or their ticket type's area.
-  mine?: { item: string; seat: number }[]
-  mineType?: string[]
-  hot?: { item: string; seat: number } | null
   grid?: boolean
   // Shown under the drawing, next to the zoom buttons.
   foot?: ReactNode
@@ -82,7 +78,7 @@ const ZOOMS = [1, 1.5, 2.2, 3.2, 4.6, 6.5]
 
 type Drag = { id: string; pid: number; kind: "move" | "size"; sx: number; sy: number; x: number; y: number; w: number; h: number; moved: boolean }
 
-export function FloorCanvas({ level, tones, label, selected, onSelect, onMove, onResize, onDragStart, onDragEnd, onItemKey, canPick, taken, mine, mineType, hot, grid, foot, bare }: CanvasProps) {
+export function FloorCanvas({ level, tones, label, selected, onSelect, onMove, onResize, onDragStart, onDragEnd, onItemKey, canPick, taken, grid, foot, bare }: CanvasProps) {
   const box = useRef<HTMLDivElement>(null)
   const svg = useRef<SVGSVGElement>(null)
   const drag = useRef<Drag | null>(null)
@@ -107,7 +103,7 @@ export function FloorCanvas({ level, tones, label, selected, onSelect, onMove, o
   function zoomTo(next: number) {
     const el = box.current
     if (!el || next < 0 || next >= ZOOMS.length) return
-    const sel = selected ? level.items.find((i) => i.id === selected) : mine?.[0] ? level.items.find((i) => i.id === mine[0].item) : undefined
+    const sel = selected ? level.items.find((i) => i.id === selected) : undefined
     centre.current = sel ? { x: sel.x / level.w, y: sel.y / level.h } : { x: (el.scrollLeft + el.clientWidth / 2) / el.scrollWidth, y: (el.scrollTop + el.clientHeight / 2) / el.scrollHeight }
     setZoom(next)
   }
@@ -164,24 +160,16 @@ export function FloorCanvas({ level, tones, label, selected, onSelect, onMove, o
           <rect className="fp__floor" x={0} y={0} width={level.w} height={level.h} />
           {grid && <rect x={0} y={0} width={level.w} height={level.h} fill="url(#fp-grid)" pointerEvents="none" />}
           {drawn.map((i) => {
-            const on = pickable(i), own = mine?.find((m) => m.item === i.id)
-            const areaMine = !!mineType && i.k !== "mark" && !mine?.length && !!i.tt && mineType.includes(i.tt)
+            const on = pickable(i)
             return (
               <g key={i.id} transform={`translate(${i.x} ${i.y})`} className={`fp__it${on ? " can-pick" : ""}${selected === i.id ? " is-sel" : ""}`}
                 role={on ? "button" : undefined} tabIndex={on ? 0 : undefined} aria-label={on ? describe(i) : undefined} aria-pressed={on ? selected === i.id : undefined}
                 onPointerDown={on ? (e) => down(e, i, "move") : undefined} onPointerMove={onMove ? move : undefined} onPointerUp={onMove ? up : undefined} onPointerCancel={onMove ? up : undefined}
                 onClick={on ? (e) => { e.stopPropagation(); onSelect?.(i.id) } : undefined}
                 onKeyDown={on ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect?.(i.id) } else onItemKey?.(e, i) } : undefined}>
-                <Shape item={i} tone={toneOf(i, tones)} fs={fs} selected={selected === i.id} taken={taken?.get(i.id)} mine={own?.seat} hot={hot?.item === i.id ? hot.seat : null}
-                  dim={!!(mine?.length || mineType) && !own && !areaMine && i.k !== "mark"} />
+                <Shape item={i} tone={toneOf(i, tones)} fs={fs} selected={selected === i.id} taken={taken?.get(i.id)} />
               </g>
             )
-          })}
-          {mine?.map((m) => {
-            const i = level.items.find((x) => x.id === m.item)
-            if (!i || !isSeated(i)) return null
-            const p = seatSpots(i)[m.seat - 1]
-            return p ? <g key={`${m.item}${m.seat}`} transform={`translate(${i.x + p.x} ${i.y + p.y})`} className="fp__pin" aria-label={`${itemTitle(i)}, ${seatName(i, m.seat)}`}><circle r={26} className="fp__pulse" /><circle r={13} /></g> : null
           })}
           {sel && onResize && (sel.k === "zone" || sel.k === "mark") && (
             <g className="fp__handle" transform={`translate(${sel.x + sel.w / 2} ${sel.y + sel.h / 2})`}

@@ -107,6 +107,11 @@ export function eventEndsAt(ev: { starts_at: string; ends_at: string | null }) {
   return ev.ends_at ? new Date(ev.ends_at).getTime() : new Date(ev.starts_at).getTime() + 6 * 3_600_000
 }
 
+// An event that went live and has ended is closed: hosts can't edit it or publish it again, only run it
+// again as a new event. Same rule as private.event_over in the database, which enforces it.
+export const eventLocked = (ev: { published_at: string | null; starts_at: string; ends_at: string | null }, now: number = Date.now()) =>
+  !!ev.published_at && now >= eventEndsAt(ev)
+
 // Check-in runs from publishing until 12 hours after the event ends (same rule as private.checkin_open).
 export const CHECKIN_GRACE_MS = 12 * 3_600_000
 export const checkInClosesAt = (ev: { starts_at: string; ends_at: string | null }) => eventEndsAt(ev) + CHECKIN_GRACE_MS

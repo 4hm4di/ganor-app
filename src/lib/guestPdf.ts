@@ -14,29 +14,29 @@ export type GuestListInput = {
   formatTime: (iso: string) => string
 }
 
-const INDIGO = rgb(0x37 / 255, 0x30 / 255, 0xb8 / 255)
-const INK = rgb(0x15 / 255, 0x13 / 255, 0x2a / 255)
-const MUTED = rgb(0x5b / 255, 0x58 / 255, 0x70 / 255)
-const SAND = rgb(0xf6 / 255, 0xf1 / 255, 0xe7 / 255)
-const LINE = rgb(0xe3 / 255, 0xdd / 255, 0xd0 / 255)
-const MARIGOLD = rgb(0xff / 255, 0xb2 / 255, 0x1e / 255)
+export const INDIGO = rgb(0x37 / 255, 0x30 / 255, 0xb8 / 255)
+export const INK = rgb(0x15 / 255, 0x13 / 255, 0x2a / 255)
+export const MUTED = rgb(0x5b / 255, 0x58 / 255, 0x70 / 255)
+export const SAND = rgb(0xf6 / 255, 0xf1 / 255, 0xe7 / 255)
+export const LINE = rgb(0xe3 / 255, 0xdd / 255, 0xd0 / 255)
+export const MARIGOLD = rgb(0xff / 255, 0xb2 / 255, 0x1e / 255)
 const GREEN = rgb(0x1c / 255, 0x7a / 255, 0x45 / 255)
-const WHITE = rgb(1, 1, 1)
+export const WHITE = rgb(1, 1, 1)
 
-const A4 = { w: 595.28, h: 841.89 }
+export const A4 = { w: 595.28, h: 841.89 }
 const M = 40 // page margin
 
-const fontDir = path.join(process.cwd(), "src/lib/pdf-fonts")
+export const fontDir = path.join(process.cwd(), "src/lib/pdf-fonts")
 
 // Draw the Ganor lockup with its top-left corner at (x, top), `height` points tall.
-function lockup(page: PDFPage, x: number, top: number, height: number, color = INDIGO) {
+export function lockup(page: PDFPage, x: number, top: number, height: number, color = INDIGO) {
   const s = height / LOCKUP_H
   // drawSvgPath puts the path's (0,0) at (x, y) with SVG y pointing down
   page.drawSvgPath(LOCKUP_SYMBOL, { x, y: top, scale: LOCKUP_SYMBOL_SCALE * s, color })
   page.drawSvgPath(LOCKUP_WORDMARK, { x: x + LOCKUP_SYMBOL_X * s, y: top - LOCKUP_TOP * s, scale: s, color })
 }
 
-function fit(text: string, font: PDFFont, size: number, max: number) {
+export function fit(text: string, font: PDFFont, size: number, max: number) {
   if (font.widthOfTextAtSize(text, size) <= max) return text
   let t = text
   while (t.length > 1 && font.widthOfTextAtSize(`${t}…`, size) > max) t = t.slice(0, -1)

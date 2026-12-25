@@ -1,3 +1,48 @@
+-- An event that went live and has ended is closed for good: hosts can't edit it, move its date or publish it again.
+-- Running it again means a new event (and, for RSVP, paying for its plan again). Drafts that never went live can still be fixed.
+create or replace function private.event_over(p_event public.events)
+ returns boolean
+ language sql stable set search_path to ''
+as $function$
+  select p_event.published_at is not null and coalesce(p_event.ends_at, p_event.starts_at + interval '6 hours') <= now()
+$function$;
+
+create or replace function private.ended_event_lock()
+ returns trigger
+ language plpgsql security definer set search_path to ''
+as $function$
+declare v_skip text[] := array['updated_at', 'plan_paid_at'];
+begin
+  if (select auth.role()) is distinct from 'authenticated' or private.hq_can('moderate') then return new; end if;
+  -- The date it first went live can't be rewritten: the lock depends on it.
+  if old.published_at is not null then new.published_at := old.published_at; end if;
+  if private.event_over(old) and (to_jsonb(new) - v_skip) is distinct from (to_jsonb(old) - v_skip) then
+    raise exception 'This event has ended, so it can''t be changed. Use Run it again to make a new one.';
+  end if;
+  -- Once people are in, it has happened: moving the start would turn it into a second event on the same plan.
+  if new.starts_at is distinct from old.starts_at
+     and exists (select 1 from public.tickets t where t.event_id = old.id and t.checked_in_at is not null) then
+    raise exception 'Guests have already checked in, so the start time can''t change. To hold it again, make a new event.';
+  end if;
+  return new;
+end $function$;
+drop trigger if exists ended_event_lock on public.events;
+create trigger ended_event_lock before update on public.events for each row execute function private.ended_event_lock();
+
+create or replace function private.ended_ticket_lock()
+ returns trigger
+ language plpgsql security definer set search_path to ''
+as $function$
+begin
+  if (select auth.role()) = 'authenticated' and not private.hq_can('moderate')
+     and exists (select 1 from public.events e where e.id = case when tg_op = 'DELETE' then old.event_id else new.event_id end and private.event_over(e)) then
+    raise exception 'This event has ended, so its tickets can''t be changed.';
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end $function$;
+drop trigger if exists ended_ticket_lock on public.ticket_types;
+create trigger ended_ticket_lock before insert or update or delete on public.ticket_types for each row execute function private.ended_ticket_lock();
+
 -- Floor plan board: the host draws floors, areas, tables and rows, then seats guests.
 -- Kept in tables of their own, so RSVP and checkout never read or lock them.
 create table if not exists public.floor_plans (
@@ -78,6 +123,20 @@ as $function$
   from private.floor_items(p_plan) f where f.id = p_item
 $function$;
 
+-- The same, in parts, for the guest's ticket: floor, table or section, row, seat.
+create or replace function private.seat_parts(p_plan jsonb, p_item text, p_seat int)
+ returns json
+ language sql immutable set search_path to ''
+as $function$
+  select json_build_object(
+    'floor', case when jsonb_array_length(p_plan->'levels') > 1 then f.level end,
+    'table', case when f.kind = 'table' then f.name end,
+    'section', case when f.kind = 'rows' then nullif(f.name, '') end,
+    'row', case when f.kind = 'rows' then chr(65 + (p_seat - 1) / f.per_row) end,
+    'seat', case when f.kind = 'rows' then (p_seat - 1) % f.per_row + 1 else p_seat end)
+  from private.floor_items(p_plan) f where f.id = p_item
+$function$;
+
 -- Paid-ticket events, and RSVP events whose paid plan is confirmed.
 create or replace function private.floor_open(p_event public.events)
  returns boolean
@@ -102,6 +161,7 @@ declare e public.events; v_gone int := 0;
 begin
   select * into e from public.events where id = p_event and host_id = (select auth.uid());
   if e.id is null then raise exception 'We couldn''t find that event'; end if;
+  if private.event_over(e) then raise exception 'This event has ended, so its floor plan can''t be changed'; end if;
   if p_plan is null then
     delete from public.seats where event_id = p_event;
     get diagnostics v_gone = row_count;
@@ -127,6 +187,7 @@ as $function$
 declare v_plan jsonb; v_want int; v_done int;
 begin
   if not exists (select 1 from public.events e where e.id = p_event and e.host_id = (select auth.uid())) then raise exception 'We couldn''t find that event'; end if;
+  if exists (select 1 from public.events e where e.id = p_event and private.event_over(e)) then raise exception 'This event has ended, so seats can''t be changed'; end if;
   -- One seating change at a time per event; nothing else waits on this row.
   select plan into v_plan from public.floor_plans where event_id = p_event for update;
   if v_plan is null then raise exception 'Save the floor plan first'; end if;
@@ -178,7 +239,7 @@ create trigger orders_free_seats after update of status on public.orders for eac
 
 revoke all on function public.save_floor_plan(uuid, jsonb, boolean), public.seat_guests(uuid, jsonb), public.floor_guests(uuid) from public, anon;
 grant execute on function public.save_floor_plan(uuid, jsonb, boolean), public.seat_guests(uuid, jsonb), public.floor_guests(uuid) to authenticated;
--- The guest's ticket shows their seat and the plan, once the host shows it.
+-- The guest's ticket says where they sit, once the host shows seats to guests.
 create or replace function public.ticket_view(p_token text)
  returns json
  language sql stable security definer set search_path to ''
@@ -191,10 +252,13 @@ as $function$
     'host', (select p.display_name from public.profiles p where p.id = e.host_id),
     'dp', e.dp_frame is not null and e.status = 'published'
           and (e.event_kind = 'paid' or (e.rsvp_plan <> 'free' and e.plan_paid_at is not null)),
-    'floor', fp.plan,
-    'tickets', (select coalesce(json_agg(json_build_object('code', k.code, 'type', tt.name, 'tt', k.ticket_type_id, 'checked_in', k.checked_in_at is not null,
-                  'item', case when fp.plan is not null then s.item end, 'seat', case when fp.plan is not null then s.seat end,
-                  'place', case when fp.plan is not null and s.item is not null then private.seat_label(fp.plan, s.item, s.seat) end) order by k.created_at), '[]'::json)
+    'ref', upper(left(o.id::text, 8)),
+    'tickets', (select coalesce(json_agg(json_build_object('code', k.code, 'type', tt.name, 'checked_in', k.checked_in_at is not null,
+                  'place', case when s.item is not null and fp.plan is not null then private.seat_parts(fp.plan, s.item, s.seat) end,
+                  -- No chair of their own: name the area kept for this ticket type, if there is one.
+                  'area', case when s.item is null and fp.plan is not null then (
+                    select string_agg(distinct nullif(i->>'name', ''), ', ') from jsonb_array_elements(fp.plan->'levels') l, jsonb_array_elements(l->'items') i
+                    where i->>'k' = 'zone' and i->>'tt' = k.ticket_type_id::text) end) order by k.created_at), '[]'::json)
                 from public.tickets k left join public.ticket_types tt on tt.id = k.ticket_type_id left join public.seats s on s.ticket_id = k.id where k.order_id = o.id))
   from public.orders o join public.events e on e.id = o.event_id
   left join public.floor_plans fp on fp.event_id = e.id and fp.shown and private.floor_open(e)

@@ -1,9 +1,10 @@
 import { RsvpBuilder } from "./RsvpBuilder"
 import { ResendTicket } from "./ResendTicket"
+import { RunAgain } from "./RunAgain"
 import { DpEditor } from "./DpEditor"
 import { dpPlanOk, parseDpFrame } from "@/lib/dp"
 import { floorPlanOk, parseFloorPlan, planSeats } from "@/lib/floor"
-import { FloorMap } from "@/components/FloorMap"
+import { FloorMap, FloorPrint } from "@/components/FloorMap"
 import { parseRsvpFields } from "@/lib/rsvp"
 import type { CSSProperties } from "react"
 import type { EventRow, TicketTypeRow } from "@/lib/database.types"
@@ -30,7 +31,7 @@ import { PhasePill, SALES_WAITING_LABEL } from "@/components/PhasePill"
 import { SalesNotice } from "@/components/SalesNotice"
 import type { SalesState } from "@/lib/sales"
 import { BackLink } from "@/components/BackLink"
-import { eventPhase, PHASE_LABEL, feeKobo, formatDate, formatNaira, formatTime, isoToLagosLocal, checkInState, checkInClosesAt } from "@/lib/ganor"
+import { eventLocked, eventPhase, PHASE_LABEL, feeKobo, formatDate, formatNaira, formatTime, isoToLagosLocal, checkInState, checkInClosesAt } from "@/lib/ganor"
 
 
 const ERRORS: Record<string, string> = {
@@ -51,7 +52,7 @@ export type ToolsGuest = { name: string; ticket: string; in: boolean }
 const dayLabel = (d: string) => formatDate(`${d}T12:00:00Z`, { day: "numeric", month: "short" })
 const hourLabel = (h: number) => `${((h + 11) % 12) + 1}${h < 12 ? "am" : "pm"}`
 
-export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanHours, daysLeft, hasContact, team = [], sales, hqNote }: { hqNote?: { note: string; created_at: string } | null; sales?: SalesState; team?: { display_name: string; active: boolean }[]; hasContact: boolean; ev: ToolsEvent; userId: string; publicUrl: string; sp: { created?: string; published?: string; error?: string; upgraded?: string }; guests: ToolsGuest[]; daily: { day: string; count: number }[]; scanHours: { hour: number; count: number }[]; daysLeft: number }) {
+export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanHours, daysLeft, hasContact, team = [], sales, hqNote }: { hqNote?: { note: string; created_at: string } | null; sales?: SalesState; team?: { display_name: string; active: boolean }[]; hasContact: boolean; ev: ToolsEvent; userId: string; publicUrl: string; sp: { again?: string; created?: string; published?: string; error?: string; upgraded?: string }; guests: ToolsGuest[]; daily: { day: string; count: number }[]; scanHours: { hour: number; count: number }[]; daysLeft: number }) {
   const hasFree = ev.ticket_types.some((t) => t.price_kobo === 0)
   const publicPath = `/e/${ev.slug}`
   const tickets = ev.ticket_types ?? []
@@ -75,6 +76,8 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanH
   // not one with nothing sold yet, and not paid tickets that can’t be bought yet.
   const projects = (phase === "upcoming" || phase === "live") && sold > 0 && !salesWaiting
   const gateState = checkInState(ev)
+  // Went live and ended: everything is read-only, and the way forward is a new event.
+  const locked = eventLocked(ev)
   const over = phase === "ended" || phase === "cancelled"
   const floor = parseFloorPlan(ev.floor_plans?.plan)
   const floorSeats = floor ? planSeats(floor) : 0
@@ -109,14 +112,21 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanH
 
       {hqNote && <HqCancelNotice note={hqNote.note} at={hqNote.created_at} />}
       {sp.created && <div className="alert alert--ok" role="status" style={{ marginBottom: 14 }}><Icon name="check-circle" /><span>{sp.created === "rsvp" ? "Free event created as a draft. Choose your RSVP questions below, add a banner, then publish." : "Event created as a draft. Add a banner and your ticket types, then publish."}</span></div>}
+      {sp.again && <div className="alert alert--ok" role="status" style={{ marginBottom: 14 }}><Icon name="check-circle" /><span>This is your new event. Check the details, then publish. The old one and its guest list haven&rsquo;t changed.</span></div>}
       {sp.upgraded && <div className="alert alert--ok" role="status" style={{ marginBottom: 14 }}><Icon name="check-circle" /><span>Plan chosen. Pay with the reference in the Plan card; the new guest limit starts as soon as Ganor confirms it.</span></div>}
       {sp.published && <div className="alert alert--ok" role="status" style={{ marginBottom: 14 }}><Icon name="check-circle" /><span>Your event is live. Share the link below.</span></div>}
       {sp.error && <div className="alert alert--error" role="alert" style={{ marginBottom: 14 }}><Icon name="warning" /><span>{ERRORS[sp.error] ?? "Something went wrong."}</span>{sp.error === "contact" && <Link href="/dashboard/profile" className="alert__link">Add contact</Link>}</div>}
-      {!hasContact && !live && sp.error !== "contact" && <div className="alert alert--warn" role="status" style={{ marginBottom: 14 }}><Icon name="phone" /><span>Before you publish, add a WhatsApp or call number to your host profile. Email and social links are optional.</span><Link href="/dashboard/profile" className="alert__link">Add contact</Link></div>}
+      {!hasContact && !live && !locked && sp.error !== "contact" && <div className="alert alert--warn" role="status" style={{ marginBottom: 14 }}><Icon name="phone" /><span>Before you publish, add a WhatsApp or call number to your host profile. Email and social links are optional.</span><Link href="/dashboard/profile" className="alert__link">Add contact</Link></div>}
       {/* Paid tickets stay off sale until the payout account is verified and set up with Paystack (enforced in the database too). */}
       {ev.event_kind !== "rsvp" && sales && !sales.open && <SalesNotice s={sales} style={{ marginBottom: 14 }} />}
 
       <div className="bento">
+        {locked && (
+          <article className="card" id="again" data-reveal style={{ gridColumn: "1 / -1" }}>
+            <header className="card__head"><h2 className="card__title"><Icon name="lock" />{phase === "cancelled" ? "This event is closed" : "This event has ended"}</h2></header>
+            <RunAgain id={ev.id} rsvp={ev.event_kind === "rsvp"} plan={ev.rsvp_plan} guests={guests.length} />
+          </article>
+        )}
         <article className="card card--sales" data-reveal>
           <header className="card__head"><h2 className="card__title"><Icon name="receipt" />{freeOnly ? "RSVPs" : "Tickets sold"}</h2><span className="card__tag">{salesWaiting && phase === "upcoming" ? SALES_WAITING_LABEL : PHASE_LABEL[phase]}</span></header>
           <p className="card__big"><Figure value={sold} /><small>of {total.toLocaleString("en-NG")}</small></p>
@@ -127,14 +137,14 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanH
         <article className="card card--types" data-reveal>
           <header className="card__head"><h2 className="card__title"><Icon name="ticket" />Ticket types</h2><span className="card__tag">{tickets.length} {tickets.length === 1 ? "type" : "types"}</span></header>
           {tickets.length > 0 ? (
-            <ul className="types">{tickets.map((t) => <TicketRow key={t.id} t={t} kind={ev.event_kind === "rsvp" ? "rsvp" : "paid"} />)}</ul>
+            <ul className="types">{tickets.map((t) => <TicketRow key={t.id} t={t} locked={locked} kind={ev.event_kind === "rsvp" ? "rsvp" : "paid"} />)}</ul>
           ) : (
             <p className="card__empty">{ev.event_kind === "rsvp" ? "No free entries yet. Add one so guests can RSVP." : "No tickets yet. Add Regular, VIP, Student or any priced ticket."}</p>
           )}
-          <details className="adder" open={tickets.length === 0}>
+          {!locked && <details className="adder" open={tickets.length === 0}>
             <summary><Icon name="add-circle" size={18} />Add ticket type</summary>
             <div className="adder__body"><TicketForm eventId={ev.id} first={tickets.length === 0} kind={ev.event_kind === "rsvp" ? "rsvp" : "paid"} /></div>
-          </details>
+          </details>}
         </article>
 
         <article className="card card--gate" id="gate" data-reveal>
@@ -178,7 +188,7 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanH
                 <p className="card__big">{free ? nairaWhole(p.price) : <Figure value={p.price} naira />}<small>{free ? " up to 30 guests" : " one-off for this event"}</small></p>
                 <ul className="planc__perks">{p.perks.map((k) => <li key={k}><Icon name="check-circle" size={16} />{k}</li>)}</ul>
               </div>
-              {free && (
+              {free && !locked && (
                 <div className="upg">
                   <p className={sold >= p.cap ? "upg__full" : "small muted"}>
                     {sold >= p.cap ? <><Icon name="warning" size={18} /><b>Your free event is full ({sold} of {p.cap}).</b> New guests can&rsquo;t RSVP until you upgrade.</> : <>{sold} of {p.cap} free places taken. Upgrade any time for more guests and questions.</>}
@@ -193,17 +203,17 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanH
                   </form>
                 </div>
               )}
-              {!paid && (
+              {!paid && !locked && (
                 <p className="small muted">Pay by bank transfer: email <a href={`mailto:support@ganor.ng?subject=${encodeURIComponent(`RSVP plan ${p.name} · ${ev.title} · ${ev.id.slice(0, 8).toUpperCase()}`)}`}>support@ganor.ng</a> with reference <b>{ev.id.slice(0, 8).toUpperCase()}</b> and we’ll send the bank details. Once Ganor confirms your payment, the Publish button works.</p>
               )}
             </article>
           )
         })()}
 
-        <article className="card" data-reveal style={{ gridColumn: "1 / -1" }} id="rsvp">
+        {!locked && <article className="card" data-reveal style={{ gridColumn: "1 / -1" }} id="rsvp">
           <header className="card__head"><h2 className="card__title"><Icon name="doc" />RSVP form</h2>{hasFree ? <span className="chips"><span className="card__tag">{planById(ev.rsvp_plan).name}</span><span className="card__tag">{planById(ev.rsvp_plan).cap.toLocaleString("en-NG")} guests</span></span> : <span className="card__tag">For free tickets</span>}</header>
           {hasFree ? <RsvpBuilder eventId={ev.id} initial={parseRsvpFields(ev.rsvp_fields)} max={questionLimit(ev.rsvp_plan)} /> : <p className="card__empty">Add a free ticket type (price ₦0) and guests can RSVP on your event page. You choose a few short questions here.</p>}
-        </article>
+        </article>}
 
         <article className="card card--guests" id="guests" data-reveal>
           <header className="card__head"><h2 className="card__title"><Icon name="users" />Guest list</h2><span className="card__tag">{sold} {sold === 1 ? "guest" : "guests"}</span></header>
@@ -239,7 +249,7 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanH
         {/* Free RSVP events take no money, so no payout card and no bank details. */}
         {ev.event_kind !== "rsvp" && <article className="card card--payout" data-reveal>
           <header className="card__head"><h2 className="card__title"><Icon name="wallet" />Payouts</h2><span className="card__tag">{hasPaid ? "6% + ₦100" : "Free"}</span></header>
-          {hasPaid && (
+          {hasPaid && !locked && (
             <div className="fee-row fee-row--top">
               <span className="field__label">Who pays the Ganor fee <small>(6% + ₦100 per paid ticket, payment gateway included)</small></span>
               <FeeSeg eventId={ev.id} mode={absorb ? "absorb" : "buyer"} />
@@ -268,7 +278,7 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanH
             <p className="visnow">
               <span className="visnow__now">
                 <Icon name={VISIBILITY[vis].icon} size={18} />
-                <span><b>{VISIBILITY[vis].label}</b> · {vis === "public" ? "listed on Find events" : "only people with the link"}. <a href="#details">Change in Event details</a></span>
+                <span><b>{VISIBILITY[vis].label}</b> · {vis === "public" ? "listed on Find events" : "only people with the link"}.{!locked && <> <a href="#details">Change in Event details</a></>}</span>
               </span>
             </p>
           )}
@@ -279,7 +289,7 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanH
           )}
         </article>
 
-        <article className="card card--floor" id="floor" data-reveal style={{ gridColumn: "1 / -1" }}>
+        {(!locked || floor) && <article className="card card--floor" id="floor" data-reveal style={{ gridColumn: "1 / -1" }}>
           <header className="card__head"><h2 className="card__title"><Icon name="map" />Floor plan</h2>{floorPlanOk(ev) ? <span className="card__tag">{!floor ? "Off" : ev.floor_plans?.shown ? "Shown to guests" : "Only you"}</span> : <span className="badge badge--warn"><Icon name="lock" size={14} />Paid plans</span>}</header>
           {!floorPlanOk(ev) ? (
             <div className="dpe__locked">
@@ -293,9 +303,10 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanH
                 {floorSeats > 0 && <p className="card__big"><Figure value={seated} /><small>of {guests.length.toLocaleString("en-NG")} guests seated</small></p>}
                 <p className="small muted">{floorSeats > 0 ? `${floorSeats.toLocaleString("en-NG")} seats` : "Open areas, no seats"}{floor.levels.length > 1 ? ` on ${floor.levels.length} floors` : ""}. {ev.floor_plans?.shown ? "Guests see the plan on your event page and their seat on their ticket." : "Guests don\u2019t see it until you turn on Show to guests."}</p>
                 <div className="actions" style={{ gap: 8 }}>
-                  <Link href={`/dashboard/events/${ev.id}/floor-plan`} className="btn btn--ghost btn--sm btn--plain"><Icon name="pen" size={18} />Edit plan</Link>
-                  {floorSeats > 0 && <Link href={`/dashboard/events/${ev.id}/floor-plan?tab=seats`} className="btn btn--primary btn--sm btn--plain">Seat guests</Link>}
+                  {!locked && <Link href={`/dashboard/events/${ev.id}/floor-plan`} className="btn btn--ghost btn--sm btn--plain"><Icon name="pen" size={18} />Edit plan</Link>}
+                  {!locked && floorSeats > 0 && <Link href={`/dashboard/events/${ev.id}/floor-plan?tab=seats`} className="btn btn--primary btn--sm btn--plain">Seat guests</Link>}
                 </div>
+                <FloorPrint eventId={ev.id} seats={floorSeats > 0} />
               </div>
             </div>
           ) : (
@@ -304,9 +315,9 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanH
               <Link href={`/dashboard/events/${ev.id}/floor-plan`} className="btn btn--primary btn--sm btn--plain">Make a floor plan</Link>
             </div>
           )}
-        </article>
+        </article>}
 
-        <article className="card card--dp" id="dp" data-reveal style={{ gridColumn: "1 / -1" }}>
+        {!locked && <article className="card card--dp" id="dp" data-reveal style={{ gridColumn: "1 / -1" }}>
           <header className="card__head"><h2 className="card__title"><Icon name="image" />Get DP</h2>{dpPlanOk(ev) ? <span className="card__tag">{parseDpFrame(ev.dp_frame) ? "On" : "Off"}</span> : <span className="badge badge--warn"><Icon name="lock" size={14} />Paid plans</span>}</header>
           {dpPlanOk(ev) ? (
             <DpEditor
@@ -324,9 +335,9 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanH
               <a href="#plan" className="btn btn--ghost btn--sm btn--plain"><Icon name="wallet" size={18} />See plans</a>
             </div>
           )}
-        </article>
+        </article>}
 
-        <article className="card card--banner" data-reveal>
+        {!locked && <article className="card card--banner" data-reveal>
           <header className="card__head"><h2 className="card__title"><Icon name="image" />Event banner</h2><span className="card__tag">2 : 1</span></header>
           <ImageUpload
             bucket="event-banners"
@@ -337,9 +348,9 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanH
             label="Event banner"
             hint="Shown at the top of your event page and when the link is shared. Best at 1600 × 800 px. JPG, PNG or WebP, up to 5 MB."
           />
-        </article>
+        </article>}
 
-        <article className="card card--details" id="details" data-reveal>
+        {!locked && <article className="card card--details" id="details" data-reveal>
           <header className="card__head"><h2 className="card__title"><Icon name="pen" />Event details</h2></header>
           <EventForm
             mode="edit"
@@ -363,7 +374,7 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanH
               <ConfirmButton confirmText="Tap again to delete" pendingText="Deleting…"><Icon name="close-circle" size={16} />Delete draft</ConfirmButton>
             </form>
           )}
-        </article>
+        </article>}
       </div>
     </div>
   )

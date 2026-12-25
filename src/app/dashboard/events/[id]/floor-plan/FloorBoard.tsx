@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 import { saveFloorPlan } from "../../../actions"
 import { FloorCanvas, tonesFor } from "@/components/FloorCanvas"
-import { FloorLegend, FloorTabs } from "@/components/FloorMap"
+import { FloorLegend, FloorPrint, FloorTabs } from "@/components/FloorMap"
 import { Icon } from "@/components/Icon"
 import { toast } from "@/lib/toast"
 import {
@@ -335,6 +335,7 @@ export function FloorBoard({ eventId, types, initial, initialShown, initialGuest
                 <span><b>Show to guests</b><small>The plan on your event page, and each guest&rsquo;s seat on their ticket.</small></span>
                 <input type="checkbox" role="switch" checked={shown} onChange={(e) => setShown(e.target.checked)} />
               </label>
+              {saved && !dirty ? <FloorPrint eventId={eventId} seats={planSeats(plan) > 0} /> : <p className="small muted">Save the plan to print it or download it as a PDF.</p>}
               <TwoTap armed="Tap again to delete the plan" disabled={busy} onConfirm={clearPlan}>Start over</TwoTap>
             </section>
           </div>

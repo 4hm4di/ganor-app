@@ -113,12 +113,86 @@ export async function updateEvent(_prev: FormState, fd: FormData): Promise<FormS
   const vis = str(fd, "visibility")
   const patch = vis === "public" || vis === "private" ? { ...row, visibility: vis } : row
   const { data, error } = await supabase.from("events").update(patch).eq("id", id).select("slug, status, visibility").single()
-  if (error || !data) return report({ status: "error", message: "We couldn't save your changes. Try again.", fields: { ...fields, visibility: vis } })
+  if (error || !data) return report({ status: "error", message: dbMessage(error, "We couldn't save your changes. Try again."), fields: { ...fields, visibility: vis } })
   revalidatePath("/dashboard", "layout")
   revalidatePath("/events")
   revalidatePath(`/e/${data.slug}`)
   const who = data.visibility === "private" ? "Private: only people with the link can open it." : "Public: listed on Find events."
   return report({ status: "ok", message: `Saved. ${data.status === "draft" ? `When you publish, it's ${who.charAt(0).toLowerCase()}${who.slice(1)}` : who}` })
+}
+
+// Run an ended event again: a new draft with the same details, tickets, questions, banner and floor plan.
+// The old event and its guest list stay as they were. An RSVP plan covers one event, so it is paid for again.
+export async function runAgain(_prev: FormState, fd: FormData): Promise<FormState> {
+  const { supabase, userId } = await requireHost()
+  const { planById } = await import("@/lib/plans")
+  const fields = { starts_at: str(fd, "starts_at"), ends_at: str(fd, "ends_at"), plan: str(fd, "plan") }
+  const fail = (message: string) => report({ status: "error" as const, message, fields })
+  const starts = lagosLocalToIso(fields.starts_at), ends = fields.ends_at ? lagosLocalToIso(fields.ends_at) : null
+  if (!starts) return fail("Add the new start date and time.")
+  if (new Date(starts) < new Date()) return fail("The new start time has passed. Choose a later one.")
+  if (fields.ends_at && !ends) return fail("Check the end date and time.")
+  if (ends && new Date(ends) <= new Date(starts)) return fail("The event must end after it starts.")
+
+  const { data: old } = await supabase.from("events").select("*, ticket_types(*), floor_plans(plan)").eq("id", str(fd, "id")).eq("host_id", userId)
+    .order("sort_order", { referencedTable: "ticket_types", ascending: true }).single()
+  if (!old) return fail("We couldn't find that event.")
+  const rsvp = old.event_kind === "rsvp"
+  const plan = planById(rsvp ? fields.plan || old.rsvp_plan : "free")
+
+  // Its own copies of the images, so changing them here never touches the old event.
+  const copyImage = async (url: string | null | undefined, name: string) => {
+    if (!url || !isOwnImage(url, "event-banners", userId)) return null
+    try {
+      const res = await fetch(url)
+      if (!res.ok) return null
+      const type = res.headers.get("content-type") ?? "image/webp"
+      const path = `${userId}/${name}-${crypto.randomUUID()}.${type.includes("png") ? "png" : type.includes("jpeg") ? "jpg" : "webp"}`
+      const { error } = await supabase.storage.from("event-banners").upload(path, await res.arrayBuffer(), { contentType: type, cacheControl: "31536000" })
+      return error ? null : supabase.storage.from("event-banners").getPublicUrl(path).data.publicUrl
+    } catch { return null }
+  }
+  const paidFeatures = !rsvp || plan.price > 0
+  const oldFrame = paidFeatures ? parseDpFrame(old.dp_frame) : null
+  const [cover, frameUrl] = await Promise.all([copyImage(old.cover_url, "banner"), copyImage(oldFrame?.url, "dp")])
+
+  const base = slugify(old.title) || "event"
+  let id: string | null = null
+  for (let attempt = 0; attempt < 4 && !id; attempt++) {
+    const { data, error } = await supabase.from("events").insert({
+      host_id: userId, slug: `${base}-${Math.random().toString(36).slice(2, 6)}`, title: old.title, description: old.description, category: old.category, city: old.city,
+      venue_name: old.venue_name, venue_address: old.venue_address, starts_at: starts, ends_at: ends, halal_friendly: old.halal_friendly, visibility: old.visibility,
+      event_kind: old.event_kind, fee_mode: old.fee_mode, cover_url: cover,
+      rsvp_fields: Array.isArray(old.rsvp_fields) ? old.rsvp_fields.slice(0, rsvp ? plan.questions : 6) : [],
+      ...(rsvp ? { rsvp_plan: plan.id } : {}),
+      ...(oldFrame && frameUrl ? { dp_frame: { ...oldFrame, url: frameUrl } as unknown as Json } : {}),
+    }).select("id").single()
+    if (data) id = data.id
+    else if (error && isFreeLimitError(error.message)) return fail(freeLimitText(error.message))
+    else if (error && error.code !== "23505") return fail("We couldn't make the new event. Try again later.")
+  }
+  if (!id) return fail("We couldn't make the new event. Try again later.")
+
+  const newIds = new Map(old.ticket_types.map((t) => [t.id, crypto.randomUUID() as string]))
+  if (old.ticket_types.length) {
+    const { error } = await supabase.from("ticket_types").insert(old.ticket_types.map((t) => ({
+      id: newIds.get(t.id)!, event_id: id, name: t.name, description: t.description, price_kobo: t.price_kobo,
+      quantity: rsvp ? Math.min(t.quantity, plan.cap) : t.quantity, max_per_order: t.max_per_order, sort_order: t.sort_order,
+    })))
+    if (error) {
+      await supabase.from("events").delete().eq("id", id).eq("status", "draft")
+      return fail("We couldn't copy the tickets. Try again later.")
+    }
+  }
+  // The room comes along; the seats start empty.
+  const floor = paidFeatures ? parseFloorPlan((old.floor_plans as unknown as { plan: unknown } | null)?.plan) : null
+  if (floor) {
+    const moved = { ...floor, levels: floor.levels.map((l) => ({ ...l, items: l.items.map((i) => (i.k === "mark" ? i : { ...i, tt: (i.tt && newIds.get(i.tt)) || null })) })) }
+    await supabase.rpc("save_floor_plan", { p_event: id, p_plan: moved as unknown as Json, p_shown: false })
+  }
+  revalidatePath("/dashboard", "layout")
+  await flash("ok", plan.price > 0 && rsvp ? `New draft ready. Pay for the ${plan.name} plan, then publish.` : "New draft ready. Check it, then publish.")
+  redirect(`/dashboard/events/${id}?again=1${rsvp && plan.price > 0 ? "#plan" : ""}`)
 }
 
 export async function setEventStatus(fd: FormData) {
