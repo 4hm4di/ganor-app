@@ -65,7 +65,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <main id="main">{children}</main>
         <footer className="foot">
           <div className="wrap foot__in">
-            <span>Ganor · Your city, found.</span>
+            <span>Ganor · Your city, found. · © Ganor Ltd, RC 10087497</span>
             <span>
               <a href="https://ganor.ng/terms.html">Terms</a> · <a href="https://ganor.ng/acceptable-use.html">Acceptable use</a> · <a href="https://ganor.ng/privacy.html">Privacy</a> · <a href="https://ganor.ng/refunds.html">Refunds</a> · <a href="mailto:support@ganor.ng">support@ganor.ng</a>
             </span>
