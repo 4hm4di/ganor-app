@@ -347,7 +347,7 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, guestCount, 
             save={saveEventBanner.bind(null, ev.id)}
             shape="banner"
             label="Event banner"
-            hint="Shown at the top of your event page and when the link is shared. Best at 1600 × 800 px. JPG, PNG or WebP, up to 5 MB."
+            hint="Shown at the top of your event page and when the link is shared. Best at 1600 × 800 px. JPG, PNG or WebP, up to 10 MB."
           />
         </article>}
 

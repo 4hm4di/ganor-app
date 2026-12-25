@@ -38,7 +38,7 @@ export async function importGooglePhoto(supabase: Db, user: User) {
     const ext = ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as Record<string, string>)[type]
     if (!res.ok || !ext) return
     const body = await res.arrayBuffer()
-    if (body.byteLength === 0 || body.byteLength > 2_000_000) return
+    if (body.byteLength === 0 || body.byteLength > 400_000) return
     const { data: p } = await supabase.from("profiles").select("logo_url").eq("id", user.id).maybeSingle()
     if (p?.logo_url) return
     const path = `${user.id}/${crypto.randomUUID()}.${ext}`

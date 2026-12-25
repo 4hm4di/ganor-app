@@ -7,6 +7,7 @@ import type { Bucket } from "@/lib/storage"
 import { Icon } from "./Icon"
 import { Loader } from "./Loader"
 import { CropDialog } from "./CropDialog"
+import { BANNER_KB, extOf, LOGO_KB, PICK_MB } from "@/lib/shrink"
 
 type SaveAction = (url: string) => Promise<{ ok: boolean; message?: string }>
 
@@ -40,7 +41,7 @@ export function ImageUpload({
     setError(null)
     if (input.current) input.current.value = ""
     if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return fail("Use a JPG, PNG or WebP image.")
-    if (file.size > 15 * 1024 * 1024) return fail("That image is over 15 MB. Choose a smaller one.")
+    if (file.size > PICK_MB * 1024 * 1024) return fail(`That image is over ${PICK_MB} MB. Choose a smaller one.`)
     setPicked(file)
   }
 
@@ -50,13 +51,14 @@ export function ImageUpload({
     setPicked(null)
     setBusy(true)
     try {
-      const path = `${userId}/${crypto.randomUUID()}.webp`
+      const path = `${userId}/${crypto.randomUUID()}.${extOf(blob)}`
       const supabase = createClient()
-      const { error: upErr } = await supabase.storage.from(bucket).upload(path, blob, { contentType: "image/webp", cacheControl: "31536000" })
+      const { error: upErr } = await supabase.storage.from(bucket).upload(path, blob, { contentType: blob.type, cacheControl: "31536000" })
       if (upErr) throw upErr
       const publicUrl = supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl
       const res = await save(publicUrl)
-      if (!res.ok) { setError(res.message ?? "Upload failed. Try again."); return }
+      // Not saved to the event or profile, so don't leave the file behind.
+      if (!res.ok) { void supabase.storage.from(bucket).remove([path]); setError(res.message ?? "Upload failed. Try again."); return }
       setUrl(publicUrl)
       startTransition(() => {})
     } catch (e) {
@@ -78,7 +80,7 @@ export function ImageUpload({
   return (
     <div className={`upload upload--${shape}`}>
       {picked && (
-        <CropDialog file={picked} aspect={shape === "banner" ? 2 : 1} outWidth={shape === "banner" ? 1600 : 512} round={shape === "logo"} onCancel={() => setPicked(null)} onConfirm={upload} />
+        <CropDialog file={picked} aspect={shape === "banner" ? 2 : 1} outWidth={shape === "banner" ? 1600 : 512} maxKB={shape === "banner" ? BANNER_KB : LOGO_KB} round={shape === "logo"} onCancel={() => setPicked(null)} onConfirm={upload} />
       )}
       <div className="upload__frame" aria-busy={busy}>
         {url ? (

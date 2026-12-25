@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client"
 import { toast } from "@/lib/toast"
 import { saveDpFrame } from "../../actions"
 import type { DpFrame, DpName, DpSlot } from "@/lib/dp"
+import { DESIGN_KB, extOf, PICK_MB, shrink } from "@/lib/shrink"
 import { Icon } from "@/components/Icon"
 import { GanorSymbol } from "@/components/Loader"
 import { ShareButtons } from "@/components/ShareButtons"
@@ -13,7 +14,7 @@ import { ShareButtons } from "@/components/ShareButtons"
 type Tpl = { src: string; w: number; h: number; blob: Blob | null; url: string | null }
 type Drag = { kind: "move" | "size" | "name"; id: number; sx: number; sy: number; slot: DpSlot; name: DpName; bw: number; bh: number }
 
-const MAX_SIDE = 2000
+const MAX_SIDE = 1920
 const SWATCHES = [
   { c: "#ffffff", label: "White" },
   { c: "#15132a", label: "Ink" },
@@ -57,7 +58,7 @@ const defaultName: DpName = { x: 0.5, y: 0.82, size: 0.05, color: "#ffffff", upp
 
 async function readDesign(file: File): Promise<{ blob: Blob; w: number; h: number }> {
   if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error("Use a JPG, PNG or WebP image.")
-  if (file.size > 20 * 1024 * 1024) throw new Error("That image is over 20 MB. Choose a smaller one.")
+  if (file.size > PICK_MB * 1024 * 1024) throw new Error(`That image is over ${PICK_MB} MB. Choose a smaller one.`)
   const src = URL.createObjectURL(file)
   try {
     const img = await new Promise<HTMLImageElement>((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error("We couldn't open that image.")); i.src = src })
@@ -71,14 +72,7 @@ async function readDesign(file: File): Promise<{ blob: Blob; w: number; h: numbe
     const ctx = c.getContext("2d")!
     ctx.imageSmoothingQuality = "high"
     ctx.drawImage(img, 0, 0, w, h)
-    let blob: Blob | null = null
-    for (const q of [0.92, 0.85, 0.75]) {
-      blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/webp", q))
-      if (blob && blob.size < 4.8 * 1024 * 1024) break
-    }
-    c.width = c.height = 0
-    if (!blob) throw new Error("We couldn't read that image. Try another.")
-    return { blob, w, h }
+    try { return await shrink(c, DESIGN_KB) } finally { c.width = c.height = 0 }
   } finally {
     URL.revokeObjectURL(src)
   }
@@ -130,18 +124,19 @@ export function DpEditor({ eventId, userId, title, initial, shareUrl, tryHref, s
   async function save() {
     if (!tpl || !frame) return
     setBusy("save"); setError("")
+    const supabase = createClient()
+    let path = ""
     try {
       let url = tpl.url
       if (tpl.blob) {
-        const supabase = createClient()
-        const path = `${userId}/dp-${crypto.randomUUID()}.webp`
-        const { error: upErr } = await supabase.storage.from("event-banners").upload(path, tpl.blob, { contentType: "image/webp", cacheControl: "31536000" })
+        path = `${userId}/dp-${crypto.randomUUID()}.${extOf(tpl.blob)}`
+        const { error: upErr } = await supabase.storage.from("event-banners").upload(path, tpl.blob, { contentType: tpl.blob.type, cacheControl: "31536000" })
         if (upErr) throw new Error("Upload failed. Try again.")
         url = supabase.storage.from("event-banners").getPublicUrl(path).data.publicUrl
       }
       const next = { ...frame, url: url ?? "" }
       const res = await saveDpFrame(eventId, next)
-      if (!res.ok) { setError(res.message ?? "That didn't save. Try again."); return }
+      if (!res.ok) { if (path) void supabase.storage.from("event-banners").remove([path]); setError(res.message ?? "That didn't save. Try again."); return }
       if (tpl.blob) URL.revokeObjectURL(tpl.src)
       setTpl({ ...tpl, src: next.url, url: next.url, blob: null })
       setSaved(next)
@@ -235,7 +230,7 @@ export function DpEditor({ eventId, userId, title, initial, shareUrl, tryHref, s
             <div className="dpe__spec">
               <span className="field__label">Design size</span>
               <SizeGuide />
-              <p className="field__hint">At least 1080 px wide. JPG, PNG or WebP, up to 20 MB. Leave a clear space for the guest&rsquo;s photo, and for their name if you want it.</p>
+              <p className="field__hint">At least 1080 px wide. JPG, PNG or WebP, up to {PICK_MB} MB. Leave a clear space for the guest&rsquo;s photo, and for their name if you want it.</p>
             </div>
             <div className="dpe__btns">
               <button type="button" className="btn btn--primary btn--sm btn--plain" onClick={() => file.current?.click()} disabled={busy === "read"}><Icon name="image" size={18} />{busy === "read" ? "Opening…" : "Upload design"}</button>
@@ -273,7 +268,7 @@ export function DpEditor({ eventId, userId, title, initial, shareUrl, tryHref, s
               <details className="dpe__more">
                 <summary>Recommended sizes</summary>
                 <SizeGuide />
-                <p className="field__hint">At least 1080 px wide. JPG, PNG or WebP, up to 20 MB.</p>
+                <p className="field__hint">At least 1080 px wide. JPG, PNG or WebP, up to {PICK_MB} MB.</p>
               </details>
               <span className="field__hint">Drag the photo area into the space on your design. Use the corner dot to resize it.</span>
             </div>

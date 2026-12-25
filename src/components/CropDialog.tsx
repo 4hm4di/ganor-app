@@ -2,17 +2,21 @@
 
 import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
+import { shrink } from "@/lib/shrink"
+import { toast } from "@/lib/toast"
 
 // Crop before upload: drag to position, slider (or pinch / wheel) to zoom, then confirm.
 // Output is drawn to a canvas at the final size, so the uploaded file is exactly what was previewed.
 export type CropState = { zoom: number; x: number; y: number } // x, y: offset as a fraction of the frame's width and height
 
-export function CropDialog({ file, aspect, outWidth, round, circle, onCancel, onConfirm, title = "Crop and position", hint = "Drag to move. Use the slider or pinch to zoom.", confirmText = "Use this crop", type = "image/webp", initial }: {
+export function CropDialog({ file, aspect, outWidth, round, circle, onCancel, onConfirm, title = "Crop and position", hint = "Drag to move. Use the slider or pinch to zoom.", confirmText = "Use this crop", type = "image/webp", maxKB, initial }: {
   file: File; aspect: number; outWidth: number; round?: boolean
   // Show a circle guide: only what is inside it will be used (the output is still the full square).
   circle?: boolean
   onCancel: () => void; onConfirm: (blob: Blob, crop: CropState) => void
   title?: string; hint?: string; confirmText?: string; type?: "image/webp" | "image/png"
+  // Save it no bigger than this. Left out, the picture is used on this device only and keeps full quality.
+  maxKB?: number
   // Reopen at an earlier crop (from onConfirm) instead of the full photo.
   initial?: CropState
 }) {
@@ -117,6 +121,10 @@ export function CropDialog({ file, aspect, outWidth, round, circle, onCancel, on
     ctx.imageSmoothingQuality = "high"
     ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height)
     const crop = { zoom, x: pos.x / frameW, y: pos.y / frameH }
+    if (maxKB) {
+      try { onConfirm((await shrink(canvas, maxKB)).blob, crop) } catch (e) { toast(e instanceof Error ? e.message : "We couldn't read that image. Try another.", "error") }
+      return setWorking(false)
+    }
     canvas.toBlob((b) => { setWorking(false); if (b) onConfirm(b, crop) }, type, 0.88)
   }
 

@@ -56,7 +56,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
             save={saveHostLogo}
             shape="logo"
             label="Logo"
-            hint="Square works best, at least 400 × 400 px. JPG, PNG or WebP."
+            hint="Square works best, at least 400 × 400 px. JPG, PNG or WebP, up to 10 MB."
           />
         </div>
         <div className="card">

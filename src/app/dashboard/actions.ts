@@ -233,7 +233,11 @@ export async function setEventStatus(fd: FormData) {
 export async function deleteDraft(fd: FormData) {
   const { supabase } = await requireHost()
   const id = str(fd, "id")
+  const { data: ev } = await supabase.from("events").select("cover_url, dp_frame").eq("id", id).eq("status", "draft").maybeSingle()
   const { error, count } = await supabase.from("events").delete({ count: "exact" }).eq("id", id).eq("status", "draft")
+  // Its pictures go with it.
+  const files = [ev?.cover_url ?? null, parseDpFrame(ev?.dp_frame)?.url ?? null].flatMap((u) => objectPath(u, "event-banners") ?? [])
+  if (!error && count && files.length) await supabase.storage.from("event-banners").remove(files)
   await flash(error || !count ? "error" : "ok", error || !count ? "We couldn't delete that draft." : "Draft deleted.")
   revalidatePath("/dashboard", "layout")
   redirect("/dashboard/events")
