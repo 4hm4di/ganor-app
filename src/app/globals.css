@@ -1400,20 +1400,21 @@ html { scroll-padding-top: calc(76px + env(safe-area-inset-top)); }
 .field__static { display: flex; align-items: center; min-height: 48px; padding: 0 14px; border-radius: 12px; background: var(--ganor-sand); color: var(--ganor-muted); font: 600 15px/20px var(--ganor-font-body); }
 
 /* ─── Headline figures that always fit their card ───
-   Cards with big numbers are size containers; a .fig scales its font to the card's width from its
-   character count (--len), between --fig-min and --fig-max. Figure.tsx switches to the short form
-   (₦958.8M) when the full number can't fit even at --fig-min. */
+   Figure.tsx measures the real text and sets the size that fits, up to --fig-max, or switches to the
+   short form (₦958.8M). The rule on .fig is only the first guess, before it has been measured. */
 .astat, .bank, .bento .card, .planc { container-type: inline-size; }
-.astat { min-width: 0; }
-.astat__v { --fig-max: 34px; --fig-room: calc(100cqi - 48px); margin-right: 48px; white-space: nowrap; min-width: 0; display: flex; align-items: flex-end; min-height: calc(var(--fig-max) * 1.08); }
+.astat { min-width: 0; align-content: start; }
+/* The label shares its row with the icon; the number has the full width below them. */
+@media (min-width: 561px) { .astat__l { display: flex; align-items: center; min-height: 40px; padding-right: 50px; } }
+.astat__v { --fig-max: 34px; white-space: nowrap; min-width: 0; display: flex; align-items: flex-end; min-height: calc(var(--fig-max) * 1.08); }
 .bank__amount { --fig-max: 32px; white-space: nowrap; }
 .card__big { --fig-max: 52px; flex-wrap: wrap; column-gap: 6px; row-gap: 6px; min-width: 0; }
 .card__big small { margin-left: 0; }
-.fig, .fig__probe { font-size: clamp(var(--fig-min, 18px), calc(var(--fig-room, 100cqi) / (var(--len, 8) * .64)), var(--fig-max, 34px)); }
+.fig { font-size: clamp(9px, calc(100cqi / (var(--len, 8) * .78)), var(--fig-max, 34px)); }
 .fig { position: relative; display: inline-flex; align-items: baseline; max-width: 100%; white-space: nowrap; line-height: 1.05; overflow-x: clip; }
 .card__big small { min-width: 0; }
-.fig__probe { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; white-space: nowrap; font-family: var(--ganor-font-display); font-weight: 800; letter-spacing: -.006em; font-variant-numeric: tabular-nums; line-height: 1; }
-@media (max-width: 600px) { .hov__kpis .astat__v, .aov .astat__v { --fig-max: 26px; --fig-room: calc(100cqi - 30px); margin-right: 30px; } }
+.fig__probe { font-size: 40px; position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; white-space: nowrap; font-family: var(--ganor-font-display); font-weight: 800; letter-spacing: -.006em; font-variant-numeric: tabular-nums; line-height: 1; }
+@media (max-width: 600px) { .hov__kpis .astat__v, .aov .astat__v { --fig-max: 26px; } }
 
 /* Plan card and its perks never force the page wider than the phone. */
 .planc__perks { grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); }
@@ -1660,7 +1661,7 @@ form[data-busy="confirm"] .field, form[data-busy="confirm"] .checkrow { opacity:
 .wcard__st--bad { background: rgba(242, 154, 158, .22); color: #FFC2C5; }
 .wcard__bal { display: grid; align-content: center; gap: 2px; min-width: 0; }
 .wcard__l { font: 600 11px/16px var(--ganor-font-body); letter-spacing: .08em; text-transform: uppercase; opacity: .75; }
-.wcard__v { --fig-max: 44px; --fig-min: 22px; --fig-room: 100cqi; display: flex; align-items: flex-end; min-height: calc(var(--fig-max) * 1.1); min-width: 0; font-family: var(--ganor-font-display); font-weight: 800; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.wcard__v { --fig-max: 44px; display: flex; align-items: flex-end; min-height: calc(var(--fig-max) * 1.1); min-width: 0; font-family: var(--ganor-font-display); font-weight: 800; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
 .wcard__m { font: 500 13px/18px var(--ganor-font-body); opacity: .8; }
 .wcard__acct { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "num btn" "who btn"; align-items: end; gap: 2px 10px; min-width: 0; }
 .wcard__num { grid-area: num; font: 600 15px/20px ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .14em; }
@@ -1713,7 +1714,7 @@ form[data-busy="confirm"] .field, form[data-busy="confirm"] .checkrow { opacity:
   .astat__ic { width: 30px; height: 30px; right: 10px; top: 10px; border-radius: 9px; }
   .astat__ic .i { width: 16px; height: 16px; }
   .astat__l { font-size: 10px; letter-spacing: .06em; padding-right: 34px; min-height: 28px; display: flex; align-items: center; }
-  .astat__v { --fig-max: 24px; margin-right: 0; }
+  .astat__v { --fig-max: 24px; }
   .astat__s { font-size: 11px; line-height: 15px; }
   .wallet__tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -1792,9 +1793,9 @@ form[data-busy="confirm"] .field, form[data-busy="confirm"] .checkrow { opacity:
 .wcard__m { display: inline-flex; align-items: baseline; gap: 4px; }
 .wcard__m .roll { font-weight: 700; }
 .wcard__split { grid-area: who / num; display: flex; flex-wrap: wrap; gap: 4px 18px; min-width: 0; }
-.wcard__split > span { display: grid; gap: 1px; }
+.wcard__split > span { display: grid; gap: 1px; flex: 1 1 88px; min-width: 0; }
 .wcard__split small { font: 600 10px/14px var(--ganor-font-body); letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
-.wcard__split b { font: 700 15px/20px var(--ganor-font-display); font-variant-numeric: tabular-nums; }
+.wcard__split b { --fig-max: 15px; display: block; white-space: nowrap; min-width: 0; font: 700 15px/20px var(--ganor-font-display); font-variant-numeric: tabular-nums; }
 /* When the card has risen in, a soft light passes across it once. */
 .wcard::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .16) 50%, transparent 65%); transform: translateX(-120%); }
 .wcard.is-in::after { animation: wcard-sheen 1100ms cubic-bezier(.23, 1, .32, 1) 350ms 1 both; }

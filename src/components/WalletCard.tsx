@@ -50,7 +50,7 @@ export function WalletCard({
       <footer className="wcard__acct">
         {split ? (
           <span className="wcard__split">
-            {split.map((s) => <span key={s.label}><small>{s.label}</small><b><CountUp value={naira(s.kobo)} prefix="₦" /></b></span>)}
+            {split.map((s) => <span key={s.label}><small>{s.label}</small><b><Figure value={naira(s.kobo)} naira /></b></span>)}
           </span>
         ) : account ? (
           <>

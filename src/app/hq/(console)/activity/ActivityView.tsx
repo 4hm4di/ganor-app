@@ -74,7 +74,7 @@ export function ActivityView({ a, daily, soon, days, canHosts, canEvents }: { a:
           <article key={k.label} className={`card astat astat--${k.tone}`} data-reveal>
             <span className="astat__ic" aria-hidden="true"><Icon name={k.icon} size={22} /></span>
             <p className="astat__l">{k.label}</p>
-            <p className="astat__v">{k.value === null ? "–" : <><Figure value={k.value} naira={"naira" in k && Boolean(k.naira)} />{"pct" in k && k.pct ? "%" : ""}</>}</p>
+            <p className="astat__v">{k.value === null ? "–" : <Figure value={k.value} naira={"naira" in k && Boolean(k.naira)} suffix={"pct" in k && k.pct ? "%" : ""} />}</p>
             <p className={`kdelta kdelta--${k.d.tone}`}><span aria-hidden="true" className="kdelta__a">{k.d.tone === "up" ? "↑" : k.d.tone === "down" ? "↓" : "→"}</span>{k.d.text}{k.d.vs && <span> vs previous {per}</span>}</p>
             <p className="astat__s">{k.href ? <Link href={k.href}>{k.sub}</Link> : k.sub}</p>
             <details className="khow"><summary>How it&rsquo;s counted</summary><p>{k.how}</p></details>

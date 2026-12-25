@@ -140,7 +140,7 @@ export function OverviewView({ range, first, stats, events, suspended, passwordU
           <article key={k.label} className={`card astat astat--${k.tone} astat--link`} data-reveal>
             <span className="astat__ic" aria-hidden="true"><Icon name={k.icon} size={22} /></span>
             <p className="astat__l"><Link href={k.href} className="astat__go">{k.label}</Link></p>
-            <p className="astat__v">{k.value === null ? "–" : <><Figure value={k.value} naira={"naira" in k && Boolean(k.naira)} />{"pct" in k && k.pct ? "%" : ""}</>}</p>
+            <p className="astat__v">{k.value === null ? "–" : <Figure value={k.value} naira={"naira" in k && Boolean(k.naira)} suffix={"pct" in k && k.pct ? "%" : ""} />}</p>
             <p className="astat__s">
               {k.ch && <span className={`delta delta--${k.ch.dir}`}>{k.ch.dir === "up" ? "▲" : k.ch.dir === "down" ? "▼" : "■"} {k.ch.text}</span>}
               {k.ch ? ` vs previous ${range} days · ` : ""}{k.sub}
