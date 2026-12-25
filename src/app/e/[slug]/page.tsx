@@ -4,6 +4,8 @@ import { headers } from "next/headers"
 import { notFound } from "next/navigation"
 import { cache, type ReactNode } from "react"
 import { createClient, getUserId } from "@/lib/supabase/server"
+import { publicClient } from "@/lib/supabase/public"
+import { remember } from "@/lib/shortMemory"
 import { RsvpForm } from "./RsvpForm"
 import { parseRsvpFields } from "@/lib/rsvp"
 import { planById } from "@/lib/plans"
@@ -32,24 +34,37 @@ type Host = {
   instagram: string | null
 } | null
 
-// Row Level Security returns published events to everyone, and drafts only to their host.
-const getEvent = cache(async (slug: string) => {
-  const supabase = await createClient(undefined, { eventSlug: slug })
-  const { data } = await supabase
+const readEvent = async (supabase: Awaited<ReturnType<typeof createClient>>, slug: string) => {
+  const { data, error } = await supabase
     .from("events")
     .select("*, ticket_types(*), floor_plans(plan, shown), profiles(display_name, logo_url, bio, contact_whatsapp, contact_phone, contact_email, website, instagram)")
     .eq("slug", slug)
     .order("sort_order", { referencedTable: "ticket_types", ascending: true })
     .maybeSingle()
+  if (error) throw new Error(`Event lookup failed: ${error.message}`) // a busy database isn't a missing event
   return data
+}
+
+// Row Level Security returns published events to everyone, and drafts only to their host.
+// Signed-out guests share one copy for a few seconds; anyone signed in always gets a fresh read.
+const getEvent = cache(async (slug: string) => {
+  const { userId } = await getUserId()
+  if (userId) return readEvent(await createClient(undefined, { eventSlug: slug }), slug)
+  return remember(`event:${slug}`, () => readEvent(publicClient(slug), slug))
 })
 
 // Paid tickets can only be sold once the host's payout account is verified and set up with Paystack.
 // The database enforces this at checkout; here it only decides what guests are shown.
 async function paidSalesOpen(eventId: string) {
-  const supabase = await createClient()
-  const { data, error } = await supabase.rpc("event_paid_sales_open", { p_event: eventId })
-  return !error && data === true
+  try {
+    return await remember(`paid-open:${eventId}`, async () => {
+      const { data, error } = await publicClient().rpc("event_paid_sales_open", { p_event: eventId })
+      if (error) throw new Error(error.message)
+      return data === true
+    })
+  } catch {
+    return false
+  }
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {

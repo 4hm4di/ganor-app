@@ -4,6 +4,7 @@ import { ACTIVE_COOKIE, IDLE_MINUTES, sessionOnly } from "@/lib/session"
 import { isAiBot } from "@/lib/bots"
 import { AREA_HEADER, HQ_COOKIE, activeCookieFor, areaFor, cookieOptionsFor } from "@/lib/supabase/area"
 import { MISSING_HEADER } from "@/lib/missing"
+import { remember } from "@/lib/shortMemory"
 import { NONCE_HEADER, newNonce, pageCsp } from "@/lib/csp"
 
 const LIVE_COOKIE = "ganor_live"
@@ -150,7 +151,7 @@ export async function proxy(request: NextRequest) {
   // A missing event, ticket or host event answers 404 here, before the page starts streaming
   // (a streamed page can only answer 200). One indexed yes/no lookup, under the same access rules
   // as the page; if the lookup itself fails, the page decides as before.
-  if (kind && await isMissing(supabase, kind, path)) {
+  if (kind && await isMissing(supabase, kind, path, signedIn)) {
     const gone = NextResponse.rewrite(new URL("/__missing", request.url), { request })
     response.cookies.getAll().forEach((c) => gone.cookies.set(c))
     return withCsp(gone)
@@ -159,11 +160,15 @@ export async function proxy(request: NextRequest) {
   return withCsp(response)
 }
 
-async function isMissing(supabase: ReturnType<typeof createServerClient>, kind: string, path: string) {
+async function isMissing(supabase: ReturnType<typeof createServerClient>, kind: string, path: string, signedIn: boolean) {
   const key = decodeURIComponent(path.replace(/\/$/, "").split("/").pop() ?? "")
   if (kind === "event") {
-    const { data, error } = await supabase.from("events").select("id").eq("slug", key).setHeader("x-ganor-event", key).maybeSingle()
-    return !error && !data
+    const look = async () => {
+      const { data, error } = await supabase.from("events").select("id").eq("slug", key).setHeader("x-ganor-event", key).maybeSingle()
+      return error || data ? true : null
+    }
+    // Signed-out guests share the answer for a few seconds (a missing event is never kept).
+    return !(await (signedIn ? look() : remember(`event-exists:${key}`, look)))
   }
   if (kind === "ticket") {
     if (!/^[0-9a-f]{32}$/.test(key)) return true

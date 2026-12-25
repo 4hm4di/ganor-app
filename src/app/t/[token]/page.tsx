@@ -21,7 +21,8 @@ export default async function TicketPage({ params }: { params: Promise<{ token: 
   const { token } = await params
   if (!/^[0-9a-f]{32}$/.test(token)) notFound()
   const supabase = await createClient()
-  const { data } = await supabase.rpc("ticket_view", { p_token: token })
+  const { data, error } = await supabase.rpc("ticket_view", { p_token: token })
+  if (error) throw new Error(`Ticket lookup failed: ${error.message}`) // a busy database isn't a missing ticket
   const v = data as View | null
   if (!v) notFound()
   const ev = v.event
