@@ -2,6 +2,8 @@ import { RsvpBuilder } from "./RsvpBuilder"
 import { ResendTicket } from "./ResendTicket"
 import { DpEditor } from "./DpEditor"
 import { dpPlanOk, parseDpFrame } from "@/lib/dp"
+import { floorPlanOk, parseFloorPlan, planSeats } from "@/lib/floor"
+import { FloorMap } from "@/components/FloorMap"
 import { parseRsvpFields } from "@/lib/rsvp"
 import type { CSSProperties } from "react"
 import type { EventRow, TicketTypeRow } from "@/lib/database.types"
@@ -42,7 +44,7 @@ const ERRORS: Record<string, string> = {
 const naira = (k: number) => (k > 0 ? formatNaira(k) : "₦0")
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("")
 
-export type ToolsEvent = EventRow & { ticket_types: TicketTypeRow[] }
+export type ToolsEvent = EventRow & { ticket_types: TicketTypeRow[]; floor_plans?: { plan: unknown; shown: boolean } | null; seats?: { count: number }[] }
 
 export type ToolsGuest = { name: string; ticket: string; in: boolean }
 
@@ -74,6 +76,9 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanH
   const projects = (phase === "upcoming" || phase === "live") && sold > 0 && !salesWaiting
   const gateState = checkInState(ev)
   const over = phase === "ended" || phase === "cancelled"
+  const floor = parseFloorPlan(ev.floor_plans?.plan)
+  const floorSeats = floor ? planSeats(floor) : 0
+  const seated = ev.seats?.[0]?.count ?? 0
   const vis: Visibility = ev.visibility === "private" ? "private" : "public"
 
   return (
@@ -271,6 +276,33 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, daily, scanH
             <ShareButtons url={publicUrl} title={ev.title} text={`${ev.title} · ${when} · ${ev.venue_name}, ${ev.city}. Get your ticket on Ganor:`} />
           ) : (
             <p className="card__empty">Publish to get your event link and share it on WhatsApp, X, Facebook and LinkedIn.{tickets.length === 0 ? " Add a ticket type first." : ""}</p>
+          )}
+        </article>
+
+        <article className="card card--floor" id="floor" data-reveal style={{ gridColumn: "1 / -1" }}>
+          <header className="card__head"><h2 className="card__title"><Icon name="map" />Floor plan</h2>{floorPlanOk(ev) ? <span className="card__tag">{!floor ? "Off" : ev.floor_plans?.shown ? "Shown to guests" : "Only you"}</span> : <span className="badge badge--warn"><Icon name="lock" size={14} />Paid plans</span>}</header>
+          {!floorPlanOk(ev) ? (
+            <div className="dpe__locked">
+              <p><b>Plan tables, rows and floors, and give every guest a seat.</b> The floor plan comes with Basic and higher RSVP plans, and with every paid-ticket event.</p>
+              <a href="#plan" className="btn btn--ghost btn--sm btn--plain"><Icon name="wallet" size={18} />See plans</a>
+            </div>
+          ) : floor ? (
+            <div className="fb__card">
+              <FloorMap plan={floor} types={tickets} />
+              <div className="fb__cardside">
+                {floorSeats > 0 && <p className="card__big"><Figure value={seated} /><small>of {guests.length.toLocaleString("en-NG")} guests seated</small></p>}
+                <p className="small muted">{floorSeats > 0 ? `${floorSeats.toLocaleString("en-NG")} seats` : "Open areas, no seats"}{floor.levels.length > 1 ? ` on ${floor.levels.length} floors` : ""}. {ev.floor_plans?.shown ? "Guests see the plan on your event page and their seat on their ticket." : "Guests don\u2019t see it until you turn on Show to guests."}</p>
+                <div className="actions" style={{ gap: 8 }}>
+                  <Link href={`/dashboard/events/${ev.id}/floor-plan`} className="btn btn--ghost btn--sm btn--plain"><Icon name="pen" size={18} />Edit plan</Link>
+                  {floorSeats > 0 && <Link href={`/dashboard/events/${ev.id}/floor-plan?tab=seats`} className="btn btn--primary btn--sm btn--plain">Seat guests</Link>}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="dpe__locked">
+              <p><b>Set out your tables, rows and floors, then seat your guests.</b> Each guest sees their seat on their ticket, and your gate team sees it when they scan.</p>
+              <Link href={`/dashboard/events/${ev.id}/floor-plan`} className="btn btn--primary btn--sm btn--plain">Make a floor plan</Link>
+            </div>
           )}
         </article>
 

@@ -216,6 +216,18 @@ export type Database = {
         Update: never
         Relationships: []
       }
+      floor_plans: {
+        Row: { event_id: string; plan: Json; shown: boolean; updated_at: string }
+        Insert: never
+        Update: never
+        Relationships: [{ foreignKeyName: "floor_plans_event_id_fkey"; columns: ["event_id"]; isOneToOne: true; referencedRelation: "events"; referencedColumns: ["id"] }]
+      }
+      seats: {
+        Row: { ticket_id: string; event_id: string; item: string; seat: number }
+        Insert: never
+        Update: never
+        Relationships: [{ foreignKeyName: "seats_ticket_id_fkey"; columns: ["ticket_id"]; isOneToOne: true; referencedRelation: "tickets"; referencedColumns: ["id"] }, { foreignKeyName: "seats_event_id_fkey"; columns: ["event_id"]; isOneToOne: false; referencedRelation: "events"; referencedColumns: ["id"] }]
+      }
       event_hq_notes: {
         Row: { event_id: string; host_id: string; action: string; note: string; created_at: string }
         Insert: never
@@ -302,6 +314,9 @@ export type Database = {
       host_delete_staff: { Args: { p_staff: string }; Returns: undefined }
       staff_login: { Args: { p_username: string; p_password: string; p_key: string; p_net: string }; Returns: Json }
       host_unlock_staff: { Args: { p_staff: string }; Returns: undefined }
+      save_floor_plan: { Args: { p_event: string; p_plan: Json | null; p_shown: boolean }; Returns: Json }
+      seat_guests: { Args: { p_event: string; p_moves: Json }; Returns: Json }
+      floor_guests: { Args: { p_event: string }; Returns: Json }
       claim_host_welcome: { Args: { p_release?: boolean }; Returns: boolean }
       paystack_charge_success: { Args: { p_key: string; p_reference: string; p_amount_kobo: number; p_currency: string }; Returns: string }
       staff_logout: { Args: { p_token: string }; Returns: undefined }

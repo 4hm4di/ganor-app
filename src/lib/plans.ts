@@ -7,7 +7,7 @@ export const RSVP_PLANS: RsvpPlan[] = [
   { id: "free", name: "Free", price: 0, cap: 30, questions: 2,
     perks: ["Up to 30 guests", "Name, phone and 2 questions", "QR code for every guest", "No payment, no bank details"] },
   { id: "basic", name: "Basic", price: 50_000, cap: 200, questions: 4,
-    perks: ["Up to 200 guests", "Name, phone and 4 questions", "QR code for every guest", "Guest list download (CSV)", "Get DP: guests post your event design"] },
+    perks: ["Up to 200 guests", "Name, phone and 4 questions", "QR code for every guest", "Guest list download (CSV)", "Get DP: guests post your event design", "Floor plan: tables, rows and guest seats"] },
   { id: "standard", name: "Standard", price: 100_000, cap: 500, questions: 6, popular: true,
     perks: ["Up to 500 guests", "6 questions", "Branded guest list PDF", "Gate team with scanner logins", "Everything in Basic"] },
   { id: "pro", name: "Pro", price: 175_000, cap: 1_500, questions: 6,

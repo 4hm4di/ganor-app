@@ -37,6 +37,8 @@ export type CheckInResult = {
   reason?: "replaced" | "ended"
   guest?: string
   ticket_type?: string
+  // Where the guest sits, when the event has a floor plan.
+  place?: string | null
   at?: string
   by?: string
   checked_in?: number

@@ -8,6 +8,8 @@ import { RsvpForm } from "./RsvpForm"
 import { parseRsvpFields } from "@/lib/rsvp"
 import { planById } from "@/lib/plans"
 import { dpOpen, dpPath } from "@/lib/dp"
+import { parseFloorPlan } from "@/lib/floor"
+import { FloorMap } from "@/components/FloorMap"
 import { Icon } from "@/components/Icon"
 import { SocialIcon } from "@/components/SocialIcon"
 import { ShareButtons } from "@/components/ShareButtons"
@@ -35,7 +37,7 @@ const getEvent = cache(async (slug: string) => {
   const supabase = await createClient(undefined, { eventSlug: slug })
   const { data } = await supabase
     .from("events")
-    .select("*, ticket_types(*), profiles(display_name, logo_url, bio, contact_whatsapp, contact_phone, contact_email, website, instagram)")
+    .select("*, ticket_types(*), floor_plans(plan, shown), profiles(display_name, logo_url, bio, contact_whatsapp, contact_phone, contact_email, website, instagram)")
     .eq("slug", slug)
     .order("sort_order", { referencedTable: "ticket_types", ascending: true })
     .maybeSingle()
@@ -97,6 +99,8 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const ended = phase === "ended"
   const live = ev.status === "published"
   const dp = dpOpen(ev)
+  const fp = ev.floor_plans as unknown as { plan: unknown; shown: boolean } | null
+  const floor = fp?.shown ? parseFloorPlan(fp.plan) : null
   const hasPaidTickets = tickets.some((t) => t.price_kobo > 0)
   const paidOpen = live && !ended && hasPaidTickets ? await paidSalesOpen(ev.id) : false
   const h = await headers()
@@ -168,6 +172,12 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
               Open in Maps
             </a>
           </div>
+          {floor && (
+            <div className="card stack">
+              <span className="kicker"><Icon name="map" size={18} />Floor plan</span>
+              <FloorMap plan={floor} types={ev.ticket_types ?? []} />
+            </div>
+          )}
           {host && (
             <div className="card hostcard">
               <span className="kicker">Hosted by</span>

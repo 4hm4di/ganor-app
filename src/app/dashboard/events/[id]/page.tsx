@@ -25,7 +25,7 @@ export default async function EventTools({
   const [{ data: ev }, { data: rows }, { data: prof }, { data: gate }, { data: payout }, { data: hqNote }] = await Promise.all([
     supabase
       .from("events")
-      .select("*, ticket_types(*)")
+      .select("*, ticket_types(*), floor_plans(plan, shown), seats(count)")
       .eq("id", id)
       .eq("host_id", userId)
       .order("sort_order", { referencedTable: "ticket_types", ascending: true })

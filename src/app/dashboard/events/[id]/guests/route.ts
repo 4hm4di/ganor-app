@@ -2,6 +2,7 @@ import { getUserId } from "@/lib/supabase/server"
 import { buildGuestPdf, guestCsv, type Guest } from "@/lib/guestPdf"
 import { formatDate, formatTime, slugify } from "@/lib/ganor"
 import { parseRsvpFields } from "@/lib/rsvp"
+import { parseFloorPlan, placeName } from "@/lib/floor"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -22,15 +23,28 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const staff = (await supabase.rpc("is_staff")).data === true
   if (ev.host_id !== userId && !staff) return new Response("Not found", { status: 404 })
 
-  const { data: rows } = await supabase
+  // The database answers at most 1,000 rows at a time, so big guest lists are read in pages.
+  const PAGE = 1000
+  const page = (from: number) => supabase
     .from("tickets")
-    .select("code, checked_in_at, created_at, order_id, ticket_types(name), orders!inner(buyer_name, buyer_phone, buyer_email, answers, status)")
+    .select("code, checked_in_at, created_at, order_id, ticket_types(name), seats(item, seat), orders!inner(buyer_name, buyer_phone, buyer_email, answers, status)")
     .eq("event_id", id)
     .eq("orders.status", "paid")
     .order("created_at")
+    .order("id")
+    .range(from, from + PAGE - 1)
+  const [first, { data: fp }] = await Promise.all([page(0), supabase.from("floor_plans").select("plan").eq("event_id", id).maybeSingle()])
+  const rows = first.data ?? []
+  for (let got = rows.length; got === PAGE;) {
+    const more = (await page(rows.length)).data ?? []
+    rows.push(...more)
+    got = more.length
+  }
+  const plan = parseFloorPlan(fp?.plan)
 
-  const guests: Guest[] = (rows ?? [])
+  const guests: Guest[] = rows
     .map((r) => {
+      const seat = r.seats as unknown as { item: string; seat: number } | null
       const o = r.orders as unknown as { buyer_name: string; buyer_phone: string; buyer_email: string | null; answers: Record<string, string> | null }
       return {
       name: o.buyer_name,
@@ -40,6 +54,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       ticketType: (r.ticket_types as unknown as { name: string } | null)?.name ?? "Ticket",
       code: `GNR-${r.code.slice(0, 5)}-${r.code.slice(5)}`,
       checkedInAt: r.checked_in_at,
+      seat: plan && seat ? placeName(plan, seat.item, seat.seat) : "",
       order: r.order_id.slice(0, 8).toUpperCase(),
     }})
     .sort((a, b) => a.name.localeCompare(b.name))

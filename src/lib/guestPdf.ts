@@ -5,7 +5,7 @@ import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib"
 import fontkit from "@pdf-lib/fontkit"
 import { LOCKUP_H, LOCKUP_SYMBOL, LOCKUP_SYMBOL_SCALE, LOCKUP_SYMBOL_X, LOCKUP_TOP, LOCKUP_WORDMARK } from "./pdf-brand"
 
-export type Guest = { name: string; ticketType: string; code: string; checkedInAt: string | null; order: string; phone?: string; email?: string | null; answers?: Record<string, string> }
+export type Guest = { name: string; ticketType: string; code: string; checkedInAt: string | null; order: string; seat?: string; phone?: string; email?: string | null; answers?: Record<string, string> }
 export type GuestListInput = {
   event: { title: string; date: string; time: string; venue: string; city: string }
   host: string
@@ -66,12 +66,16 @@ export async function buildGuestPdf(input: GuestListInput): Promise<Uint8Array> 
   const byType = new Map<string, number>()
   input.guests.forEach((g) => byType.set(g.ticketType, (byType.get(g.ticketType) ?? 0) + 1))
 
+  // The seat column only shows when the event has a floor plan with people seated.
+  const seated = input.guests.some((g) => g.seat)
+  const widths = seated ? [24, 108, 62, 124, 110] : [28, 158, 100, 0, 118]
   const cols = [
-    { key: "#", w: 28 },
-    { key: "Guest", w: 158 },
-    { key: "Ticket", w: 100 },
-    { key: "Code", w: 118 },
-    { key: "Checked in", w: A4.w - 2 * M - 28 - 158 - 100 - 118 },
+    { key: "#", w: widths[0]! },
+    { key: "Guest", w: widths[1]! },
+    { key: "Ticket", w: widths[2]! },
+    ...(seated ? [{ key: "Seat", w: widths[3]! }] : []),
+    { key: "Code", w: widths[4]! },
+    { key: "Checked in", w: A4.w - 2 * M - widths.reduce((n, w) => n + w, 0) },
   ]
   const rowH = 24
 
@@ -130,11 +134,14 @@ export async function buildGuestPdf(input: GuestListInput): Promise<Uint8Array> 
     if (i % 2 === 0) page.drawRectangle({ x: M, y: y - rowH + 8, width: A4.w - 2 * M, height: rowH, color: SAND })
     let x = M + 8
     const ty = y - 8
-    const cells = [String(i + 1), g.name, g.ticketType, g.code, g.checkedInAt ? input.formatTime(g.checkedInAt) : "Not yet"]
-    cells.forEach((text, ci) => {
-      const font = ci === 1 ? fSemi : ci === 3 ? fSemi : fReg
-      const color = ci === 4 ? (g.checkedInAt ? GREEN : MUTED) : ci === 0 ? MUTED : INK
-      page.drawText(fit(text, font, 9.5, cols[ci]!.w - 10), { x, y: ty, size: 9.5, font, color, characterSpacing: ci === 3 ? 0.6 : 0 } as never)
+    const cells: Record<string, string> = { "#": String(i + 1), Guest: g.name, Ticket: g.ticketType, Seat: g.seat || "-", Code: g.code, "Checked in": g.checkedInAt ? input.formatTime(g.checkedInAt) : "Not yet" }
+    cols.forEach((c, ci) => {
+      const font = c.key === "Guest" || c.key === "Code" ? fSemi : fReg
+      const color = c.key === "Checked in" ? (g.checkedInAt ? GREEN : MUTED) : ci === 0 ? MUTED : INK
+      // With a seat column, seats, codes and times shrink to fit: cutting off their end would lose the part that matters.
+      const whole = seated && (c.key === "Seat" || c.key === "Code" || c.key === "Checked in")
+      const size = whole ? Math.min(9.5, Math.max(5.6, (9.5 * (c.w - 10)) / Math.max(1, font.widthOfTextAtSize(cells[c.key]!, 9.5)))) : 9.5
+      page.drawText(fit(cells[c.key]!, font, size, c.w - (whole ? 8 : 10)), { x, y: ty, size, font, color, characterSpacing: c.key === "Code" ? (seated ? 0.2 : 0.6) : 0 } as never)
       x += cols[ci]!.w
     })
     y -= rowH
@@ -154,10 +161,11 @@ export async function buildGuestPdf(input: GuestListInput): Promise<Uint8Array> 
 export function guestCsv(guests: Guest[], formatTime: (iso: string) => string, questions: { key: string; label: string }[] = []) {
   // Cells that start with = + - @ are prefixed so spreadsheet apps don't run them as formulas.
   const esc = (raw: string) => { const v = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw; return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v }
+  const seated = guests.some((g) => g.seat)
   const qs = questions.filter((q) => q.key !== "email")
   const rows = [
-    ["#", "Guest", "Phone", "Email", "Ticket type", "Ticket code", "Order", "Checked in", ...qs.map((q) => q.label)],
-    ...guests.map((g, i) => [String(i + 1), g.name, g.phone ?? "", g.email ?? "", g.ticketType, g.code, g.order, g.checkedInAt ? formatTime(g.checkedInAt) : "", ...qs.map((q) => g.answers?.[q.key] ?? "")]),
+    ["#", "Guest", "Phone", "Email", "Ticket type", ...(seated ? ["Seat"] : []), "Ticket code", "Order", "Checked in", ...qs.map((q) => q.label)],
+    ...guests.map((g, i) => [String(i + 1), g.name, g.phone ?? "", g.email ?? "", g.ticketType, ...(seated ? [g.seat ?? ""] : []), g.code, g.order, g.checkedInAt ? formatTime(g.checkedInAt) : "", ...qs.map((q) => g.answers?.[q.key] ?? "")]),
   ]
   return "﻿" + rows.map((r) => r.map(esc).join(",")).join("\r\n")
 }

@@ -154,6 +154,7 @@ export function Scanner({ eventId, initialIn, total, scannerName, mode }: { even
               <p className="gate__title">{info.title}</p>
               <p className="gate__sub">
                 {res?.guest ? `${res.guest}${res.ticket_type ? ` · ${res.ticket_type}` : ""}` : ""}
+                {res?.place && <b className="gate__place">{res.place}</b>}
                 {res?.result === "already" && res.at ? ` · in at ${formatTime(res.at)}` : ""}
                 {res?.result === "closed" ? "This event isn't open for check-in: it isn't published, or it ended more than 12 hours ago." : ""}
                 {res?.result === "signed_out" ? (res.reason === "replaced" ? "This gate account signed in on another phone. Sign in again here to keep scanning." : "Sign in again to keep scanning.") : ""}

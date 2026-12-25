@@ -10,6 +10,8 @@ import { getUserId } from "@/lib/supabase/server"
 import { CATEGORIES, lagosLocalToIso, normalizeCity, slugify } from "@/lib/ganor"
 import { isOwnImage, objectPath, type Bucket } from "@/lib/storage"
 import { dpPlanOk, parseDpFrame } from "@/lib/dp"
+import { floorPlanOk, parseFloorPlan, type SeatMove } from "@/lib/floor"
+import type { Json } from "@/lib/database.types"
 
 export type FormState = { status: "idle" | "ok" | "error"; message?: string; fields?: Record<string, string> }
 
@@ -292,6 +294,31 @@ export async function saveDpFrame(eventId: string, raw: unknown): Promise<{ ok: 
   revalidatePath(`/e/${ev.slug}`)
   revalidatePath(`/e/${ev.slug}/dp`)
   return done({ ok: true }, okText)
+}
+
+// Floor plan board. null removes the plan and everyone's seat.
+export async function saveFloorPlan(eventId: string, raw: unknown, shown: boolean): Promise<{ ok: boolean; message?: string; unseated?: number }> {
+  const { supabase, userId } = await requireHost()
+  const okText = raw === null ? "Floor plan removed." : "Floor plan saved."
+  const { data: ev } = await supabase.from("events").select("slug, event_kind, rsvp_plan").eq("id", eventId).eq("host_id", userId).single()
+  if (!ev) return done({ ok: false, message: "We couldn't find that event." }, okText)
+  const plan = raw === null ? null : parseFloorPlan(raw)
+  if (raw !== null && !plan) return done({ ok: false, message: "That floor plan couldn't be saved. Try again." }, okText)
+  if (plan && !floorPlanOk(ev)) return done({ ok: false, message: "Floor plans come with Basic and higher RSVP plans." }, okText)
+  const { data, error } = await supabase.rpc("save_floor_plan", { p_event: eventId, p_plan: plan as unknown as Json, p_shown: shown })
+  if (error) return done({ ok: false, message: dbMessage(error, "We couldn't save the floor plan. Try again later.") }, okText)
+  revalidatePath(`/dashboard/events/${eventId}`)
+  revalidatePath(`/e/${ev.slug}`)
+  return done({ ok: true, unseated: (data as { unseated?: number } | null)?.unseated ?? 0 }, okText)
+}
+
+// Seat guests, move them, or (item null) take their seat away. The board shows the result itself.
+export async function seatGuests(eventId: string, moves: SeatMove[]): Promise<{ ok: boolean; message?: string }> {
+  const { supabase } = await requireHost()
+  if (!Array.isArray(moves) || !moves.length || moves.length > 6000) return { ok: false, message: "Nothing to change." }
+  const { error } = await supabase.rpc("seat_guests", { p_event: eventId, p_moves: moves.map((m) => ({ t: String(m.t), i: m.i, s: m.s })) })
+  if (error) return { ok: false, message: dbMessage(error, "That didn't save. Try again later.") }
+  return { ok: true }
 }
 
 export async function saveHostLogo(url: string): Promise<{ ok: boolean; message?: string }> {
