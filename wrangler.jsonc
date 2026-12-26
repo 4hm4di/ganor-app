@@ -7,5 +7,7 @@
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   // Run next to the database (London), not next to the guest: each page asks the database several times.
   "placement": { "region": "aws:eu-west-2" },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Keep settings added in the dashboard when a new version goes out.
+  "keep_vars": true
 }
