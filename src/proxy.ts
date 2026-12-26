@@ -5,7 +5,7 @@ import { isAiBot } from "@/lib/bots"
 import { AREA_HEADER, HQ_COOKIE, activeCookieFor, areaFor, cookieOptionsFor } from "@/lib/supabase/area"
 import { MISSING_HEADER } from "@/lib/missing"
 import { remember } from "@/lib/shortMemory"
-import { NONCE_HEADER, newNonce, pageCsp } from "@/lib/csp"
+import { FILE_CSP, NONCE_HEADER, newNonce, pageCsp } from "@/lib/csp"
 
 const LIVE_COOKIE = "ganor_live"
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -24,7 +24,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url, 308)
   }
   // AI crawlers and bulk scrapers that identify themselves get nothing.
-  if (isAiBot(request.headers.get("user-agent"))) return new NextResponse("Not available.", { status: 403, headers: { "X-Robots-Tag": "noai, noimageai" } })
+  if (isAiBot(request.headers.get("user-agent"))) return new NextResponse("Not available.", { status: 403, headers: { "Content-Security-Policy": FILE_CSP, "X-Robots-Tag": "noai, noimageai" } })
 
   // A fresh script nonce for this page. Next.js reads it from the request's CSP header and puts
   // it on its own scripts; the browser gets the same policy on the response.

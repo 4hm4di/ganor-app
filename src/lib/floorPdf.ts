@@ -1,9 +1,7 @@
 import "server-only"
-import { readFile } from "node:fs/promises"
-import path from "node:path"
 import { PDFDocument, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib"
 import fontkit from "@pdf-lib/fontkit"
-import { A4, fit, fontDir, INDIGO, INK, LINE, lockup, MUTED, WHITE } from "./guestPdf"
+import { A4, fit, INDIGO, INK, LINE, lockup, MUTED, pdfFonts, WHITE } from "./guestPdf"
 import { isSeated, itemSize, itemTitle, longBody, planSeats, roundRadius, rowLetter, seatCount, seatRadius, seatSpots, takenSeats, type FloorGuest, type FloorItem, type FloorPlan } from "./floor"
 
 // Same six ticket colours as the board (--fp-0 to --fp-5).
@@ -28,10 +26,10 @@ export type FloorPdfInput = {
 export async function buildFloorPdf({ event, plan, types, guests, total = 0 }: FloorPdfInput): Promise<Uint8Array> {
   const doc = await PDFDocument.create()
   doc.registerFontkit(fontkit)
-  const [reg, semi, display] = await Promise.all(["Inter-Regular.ttf", "Inter-SemiBold.ttf", "GanorSora-ExtraBold.ttf"].map((f) => readFile(path.join(fontDir, f))))
-  const fReg = await doc.embedFont(reg!, { subset: true, features: { calt: false, kern: false } })
-  const fSemi = await doc.embedFont(semi!, { subset: true, features: { calt: false, kern: false } })
-  const fDisp = await doc.embedFont(display!, { subset: true })
+  const [reg, semi, display] = await pdfFonts()
+  const fReg = await doc.embedFont(reg, { subset: true, features: { calt: false, kern: false } })
+  const fSemi = await doc.embedFont(semi, { subset: true, features: { calt: false, kern: false } })
+  const fDisp = await doc.embedFont(display, { subset: true })
   doc.setTitle(`Floor plan · ${event.title}`)
   doc.setAuthor("Ganor")
   doc.setCreator("Ganor · ganor.ng")

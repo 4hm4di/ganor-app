@@ -1,5 +1,4 @@
 import "server-only"
-import { headers } from "next/headers"
 
 export const PROVIDERS = [
   { id: "google", label: "Google", icon: "google" },
@@ -24,13 +23,7 @@ export async function enabledProviders(): Promise<ProviderId[]> {
   }
 }
 
-export async function siteOrigin() {
-  const h = await headers()
-  const proto = h.get("x-forwarded-proto") ?? "https"
-  const host = h.get("x-forwarded-host") ?? h.get("host")
-  return process.env.NEXT_PUBLIC_SITE_URL && !host ? process.env.NEXT_PUBLIC_SITE_URL : `${proto}://${host}`
-}
-
+export { siteOrigin } from "./requestInfo"
 export { safeNext } from "./safe-next"
 
 export const PASSWORD_MIN = 8

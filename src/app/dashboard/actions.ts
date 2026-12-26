@@ -5,7 +5,7 @@ import { freeLimitText, isFreeLimitError } from "@/lib/free-limit"
 import { flash, report, dbMessage } from "@/lib/flash"
 import { MIN_TICKET_NAIRA } from "@/lib/ganor"
 import { redirect } from "next/navigation"
-import { headers } from "next/headers"
+import { siteOrigin } from "@/lib/requestInfo"
 import { getUserId } from "@/lib/supabase/server"
 import { CATEGORIES, lagosLocalToIso, normalizeCity, slugify } from "@/lib/ganor"
 import { isOwnImage, objectPath, type Bucket } from "@/lib/storage"
@@ -509,8 +509,7 @@ export async function changeEmail(_prev: FormState, fd: FormData): Promise<FormS
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return report({ status: "error", message: "Enter a valid email address.", fields: { email } })
   const { supabase, email: current } = await getUserId()
   if (email === (current ?? "").toLowerCase()) return report({ status: "error", message: "That's already your sign-in email.", fields: { email } })
-  const h = await headers()
-  const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`
+  const origin = await siteOrigin()
   const { error } = await supabase.auth.updateUser({ email }, { emailRedirectTo: `${origin}/auth/callback?next=/dashboard/profile` })
   if (error) {
     const msg = /already|registered|exists/i.test(error.message) ? "Another Ganor account already uses that email." : /rate|seconds/i.test(error.message) ? "Too many tries. Wait a minute and try again." : "We couldn't start the change. Try again in a moment."

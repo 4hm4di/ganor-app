@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { headers } from "next/headers"
+import { siteOrigin } from "@/lib/requestInfo"
 import { notFound, redirect } from "next/navigation"
 import { getUserId } from "@/lib/supabase/server"
 import { EventToolsView, type ToolsGuest } from "./EventToolsView"
@@ -42,9 +42,7 @@ export default async function EventTools({
   // Showing 0 guests when the count failed would be worse than the "try again" page.
   if (countError) throw new Error("Guest counts didn't load")
 
-  const h = await headers()
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "app.ganor.ng"
-  const publicUrl = `${host.startsWith("localhost") ? "http" : "https"}://${host}/e/${ev.slug}`
+  const publicUrl = `${await siteOrigin()}/e/${ev.slug}`
   // Counted in the database, so a stadium's guest list never has to be downloaded to show a total.
   const g = (counted ?? { guests: 0, checked_in: 0, daily: [], scans: [], latest: [] }) as unknown as GuestStats
   const at = new Map(g.scans.map((x) => [x.hour, x.count]))

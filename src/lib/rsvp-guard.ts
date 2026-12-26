@@ -1,6 +1,7 @@
 import "server-only"
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto"
-import { cookies, headers } from "next/headers"
+import { cookies } from "next/headers"
+import { visitorIp } from "./requestInfo"
 
 // RSVP protection. The database only accepts RSVPs carrying GANOR_RSVP_KEY, so every RSVP passes
 // through here: a signed form timer (bots submit instantly), and hashed device and network keys the
@@ -40,13 +41,8 @@ export async function deviceKey() {
 }
 
 export async function netKey() {
-  const h = await headers()
-  const ip = (h.get("x-forwarded-for") ?? "").split(",")[0]?.trim() || h.get("x-real-ip") || ""
+  const ip = await visitorIp()
   return ip ? mac(`net:${ip}`).slice(0, 40) : ""
 }
 
-export async function siteOrigin() {
-  const h = await headers()
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "app.ganor.ng"
-  return `${host.startsWith("localhost") || host.startsWith("127.") ? "http" : "https"}://${host}`
-}
+export { siteOrigin } from "./requestInfo"

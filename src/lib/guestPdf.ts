@@ -1,6 +1,4 @@
 import "server-only"
-import { readFile } from "node:fs/promises"
-import path from "node:path"
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib"
 import fontkit from "@pdf-lib/fontkit"
 import { LOCKUP_H, LOCKUP_SYMBOL, LOCKUP_SYMBOL_SCALE, LOCKUP_SYMBOL_X, LOCKUP_TOP, LOCKUP_WORDMARK } from "./pdf-brand"
@@ -26,7 +24,11 @@ export const WHITE = rgb(1, 1, 1)
 export const A4 = { w: 595.28, h: 841.89 }
 const M = 40 // page margin
 
-export const fontDir = path.join(process.cwd(), "src/lib/pdf-fonts")
+// The fonts travel inside the code (tools/pdf-fonts.mjs), because not every host has files to read.
+export async function pdfFonts() {
+  const f = await import("./pdfFonts.generated")
+  return [f.interRegular, f.interSemiBold, f.soraExtraBold].map((s) => new Uint8Array(Buffer.from(s, "base64"))) as [Uint8Array, Uint8Array, Uint8Array]
+}
 
 // Draw the Ganor lockup with its top-left corner at (x, top), `height` points tall.
 export function lockup(page: PDFPage, x: number, top: number, height: number, color = INDIGO) {
@@ -57,11 +59,7 @@ function quick(font: PDFFont) {
 export async function buildGuestPdf(input: GuestListInput): Promise<Uint8Array> {
   const doc = await PDFDocument.create()
   doc.registerFontkit(fontkit)
-  const [reg, semi, display] = await Promise.all([
-    readFile(path.join(fontDir, "Inter-Regular.ttf")),
-    readFile(path.join(fontDir, "Inter-SemiBold.ttf")),
-    readFile(path.join(fontDir, "GanorSora-ExtraBold.ttf")),
-  ])
+  const [reg, semi, display] = await pdfFonts()
   // Contextual shapes and kerning pairs cost most of the time on a long list, and PDF text here doesn't use the pairs.
   const features = { calt: false, kern: false }
   const fReg = await doc.embedFont(reg, { subset: true, features })

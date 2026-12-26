@@ -2,9 +2,9 @@ import type { NextConfig } from "next"
 import { FILE_CSP } from "./src/lib/csp"
 
 // Content Security Policy: pages get a per-request nonce policy from the proxy (src/lib/csp.ts).
-// Files served as they are (images, SVGs, fonts) get a no-script policy here.
+// Files served as they are (images, SVGs, fonts) get a no-script policy below. It must not match pages:
+// Vercel lets the page's own policy win, Cloudflare lets this one win.
 const SECURITY_HEADERS = [
-  { key: "Content-Security-Policy", value: FILE_CSP },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -25,8 +25,6 @@ const PRIVATE_HEADERS = [
 // Cache Components can come later for public event pages.
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  // Fonts read at runtime by the guest-list PDF.
-  outputFileTracingIncludes: { "/dashboard/events/[id]/guests": ["./src/lib/pdf-fonts/**"], "/dashboard/events/[id]/floor-plan/pdf": ["./src/lib/pdf-fonts/**"] },
   // Rating (/r) and ticket (/t) links carry a private token: never leak it in referrers, caches or search indexes.
   // The homepage is the ganor.ng landing page, exported in launch mode into public/ (tools/export_app.py in the site repo).
   // The public homepage and legal pages live on ganor.ng; app.ganor.ng is for hosts and gate teams.
@@ -44,6 +42,7 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: SECURITY_HEADERS },
+      { source: "/:file(.*\\.[a-z0-9]+)", headers: [{ key: "Content-Security-Policy", value: FILE_CSP }] },
       { source: "/dashboard/:path*", headers: PRIVATE_HEADERS },
       { source: "/dashboard", headers: PRIVATE_HEADERS },
       { source: "/gate/:path*", headers: PRIVATE_HEADERS },

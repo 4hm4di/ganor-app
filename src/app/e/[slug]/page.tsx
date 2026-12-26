@@ -1,6 +1,5 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { headers } from "next/headers"
 import { notFound } from "next/navigation"
 import { cache, type ReactNode } from "react"
 import { createClient, getUserId } from "@/lib/supabase/server"
@@ -22,6 +21,7 @@ import { TicketBar } from "./TicketBar"
 import { CATEGORY_ICON, feeKobo, formatDate, formatNaira, formatTime , eventPhase, RATINGS_ENABLED, FEE_LABEL, FEE_INCLUDES } from "@/lib/ganor"
 import { PhasePill } from "@/components/PhasePill"
 import { formStamp } from "@/lib/rsvp-guard"
+import { siteOrigin } from "@/lib/requestInfo"
 
 type Host = {
   display_name: string
@@ -118,9 +118,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const floor = fp?.shown ? parseFloorPlan(fp.plan) : null
   const hasPaidTickets = tickets.some((t) => t.price_kobo > 0)
   const paidOpen = live && !ended && hasPaidTickets ? await paidSalesOpen(ev.id) : false
-  const h = await headers()
-  const hostName = h.get("x-forwarded-host") ?? h.get("host") ?? "app.ganor.ng"
-  const url = `${hostName.startsWith("localhost") ? "http" : "https"}://${hostName}/e/${ev.slug}`
+  const url = `${await siteOrigin()}/e/${ev.slug}`
   const when = `${formatDate(ev.starts_at)} · ${formatTime(ev.starts_at)}`
   const buyerPays = ev.fee_mode !== "absorb"
   const contacts = host
