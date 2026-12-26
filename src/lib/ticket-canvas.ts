@@ -2,7 +2,8 @@
 // event details on top like a receipt, the QR code below, readable at the gate without a connection.
 import QRCode from "qrcode"
 import { loadImage } from "./dp-canvas"
-import { ticketDate, ticketTime, ticketVenue, type TicketPicture } from "./ticketPicture"
+import { TICKET_ICONS } from "./ticketIcons.generated"
+import { FACT_ICONS, ticketDate, ticketTime, ticketVenue, type TicketPicture } from "./ticketPicture"
 
 const W = 1080, EDGE = 44, PAD = 64
 const L = EDGE + PAD, R = W - EDGE - PAD, INNER = R - L
@@ -67,7 +68,7 @@ export async function ticketImage(t: TicketPicture): Promise<Blob> {
   const cells = people.map(([k, v]) => [k, wrap(ctx, v, COL, 3)] as const)
   const rows: (typeof cells)[] = []
   for (let i = 0; i < cells.length; i += 2) rows.push(cells.slice(i, i + 2))
-  const rowH = (r: typeof cells) => 40 + Math.max(...r.map(([, v]) => v.length)) * 48 + 30
+  const rowH = (r: typeof cells) => 40 + Math.max(...r.map(([, v]) => v.length)) * 48 + 38
   const perRow = seat.length === 4 ? 2 : Math.min(3, Math.max(1, seat.length))
   const seatW = (INNER - 16 * (perRow - 1)) / perRow
   ctx.font = display(38)
@@ -75,7 +76,7 @@ export async function ticketImage(t: TicketPicture): Promise<Blob> {
   const seatH = seats.length ? 76 + Math.max(...seats.map(([, v]) => v.length)) * 46 : 0
   const seatRows = Math.ceil(seats.length / perRow)
 
-  const headH = 60 + 56 + 52 + title.length * lead + 28 + 40 + 48 + 34 + 40 + venue.length * 48 + 52
+  const headH = 60 + 56 + 52 + title.length * lead + 28 + 44 + 48 + 38 + 44 + venue.length * 48 + 48
   const midH = 48 + rows.reduce((n, r) => n + rowH(r), 0) + (seatRows ? seatRows * (seatH + 16) + 14 : 0) + 18
   const QR = 460
   const qrH = 56 + QR + 44 + 64 + 56 + 60
@@ -112,7 +113,20 @@ export async function ticketImage(t: TicketPicture): Promise<Blob> {
   ctx.fillRect(x0, top, x1 - x0, headH)
   ctx.restore()
 
+  const icon = (name: string, x: number, y: number, px: number, color: string) => {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.scale(px / 24, px / 24)
+    ctx.strokeStyle = color
+    ctx.lineWidth = 1.8
+    ctx.lineCap = ctx.lineJoin = "round"
+    for (const s of TICKET_ICONS[FACT_ICONS[name] ?? "ticket"]) { ctx.globalAlpha = "dim" in s && s.dim ? 0.6 : 1; ctx.stroke(new Path2D(s.d)) }
+    ctx.restore()
+  }
   const label = (s: string, x: number, y: number, color: string) => { ctx.font = body(24, 700); ctx.fillStyle = color; ctx.fillText(s.toUpperCase(), x, y) }
+  // The icon and its label share one line; the value starts under the icon.
+  const ICON = 32, NEXT = ICON + 12
+  const named = (k: string, x: number, y: number, color: string, tint: string) => { icon(k, x - 2, y - 25, ICON, tint); label(k, x + NEXT - 2, y, color) }
   const value = (v: string[], x: number, y: number, color: string) => { ctx.font = body(38); ctx.fillStyle = color; v.forEach((s, i) => ctx.fillText(s, x, y + i * 48)) }
 
   // Event
@@ -127,15 +141,15 @@ export async function ticketImage(t: TicketPicture): Promise<Blob> {
   ctx.fillStyle = "#fff"
   title.forEach((s, i) => ctx.fillText(s, L, y + size * 0.9 + i * lead))
   y += title.length * lead + 28
-  facts.forEach(([k, v], i) => { const x = L + i * (COL + 40); label(k, x, y + 26, "#C9C3E8"); value([v], x, y + 74, "#fff") })
-  y += 40 + 48 + 34
-  label("Venue", L, y + 26, "#C9C3E8")
-  value(venue, L, y + 74, "#fff")
+  facts.forEach(([k, v], i) => { const x = L + i * (COL + 40); named(k, x, y + 26, "#C9C3E8", GOLD); value([v], x, y + 78, "#fff") })
+  y += 44 + 48 + 38
+  named("Venue", L, y + 26, "#C9C3E8", GOLD)
+  value(venue, L, y + 78, "#fff")
 
   // Guest
   y = cut1 + 48
   for (const row of rows) {
-    row.forEach(([k, v], i) => { const x = L + i * (COL + 40); label(k, x, y + 26, MUTED); value(v, x, y + 74, INK) })
+    row.forEach(([k, v], i) => { const x = L + i * (COL + 40); named(k, x, y + 26, MUTED, INDIGO); value(v, x, y + 78, INK) })
     y += rowH(row)
   }
   if (seatRows) {
@@ -149,7 +163,12 @@ export async function ticketImage(t: TicketPicture): Promise<Blob> {
       ctx.roundRect(x, sy, w, seatH, 20)
       ctx.fill()
       ctx.textAlign = "center"
-      label(k, x + w / 2, sy + 44, main ? INK : MUTED)
+      ctx.font = body(24, 700)
+      const lw = ctx.measureText(k.toUpperCase()).width, lx = x + (w - lw - 36) / 2
+      icon(k, lx, sy + 21, 28, main ? INK : INDIGO)
+      ctx.textAlign = "left"
+      label(k, lx + 36, sy + 44, main ? INK : MUTED)
+      ctx.textAlign = "center"
       ctx.font = display(38)
       ctx.fillStyle = INK
       v.forEach((s, j) => ctx.fillText(s, x + w / 2, sy + 92 + j * 46))

@@ -10,7 +10,8 @@ import { Icon } from "@/components/Icon"
 import { GetDpLink } from "@/components/GetDpLink"
 import { HumanCheck, waitForAnswer } from "@/components/HumanCheck"
 import { TURNSTILE_FIELD } from "@/lib/turnstile"
-import { ticketMessage, type TicketEvent } from "@/lib/ticketPicture"
+import { TicketFacts } from "@/components/TicketFacts"
+import { ticketDate, ticketMessage, ticketTime, ticketVenue, type TicketEvent } from "@/lib/ticketPicture"
 
 export function RsvpForm({ eventId, event, options, fields, stamp, full, dpHref }: { eventId: string; event: TicketEvent; options: { id: string; name: string; left: number }[]; fields: RsvpField[]; stamp: string; full?: boolean; dpHref?: string }) {
   const humanRef = useRef("")
@@ -25,10 +26,17 @@ export function RsvpForm({ eventId, event, options, fields, stamp, full, dpHref 
     return (
       <div className="rsvpok" role="status">
         <Icon name="check-circle" size={36} />
-        <b style={{ font: "800 22px/28px var(--ganor-font-display)" }}>You&rsquo;re on the list, {first}</b>
-        <span className="small muted">{state.ticket} · {event.title}</span>
+        <b className="rsvpok__title">You&rsquo;re on the list, {first}</b>
+        <span className="small muted">{event.title}</span>
         <TicketQr text={state.code} />
         <span className="rsvpok__code">{state.code}</span>
+        <TicketFacts facts={[
+          { label: "Date", value: ticketDate(event) },
+          { label: "Time", value: ticketTime(event) },
+          { label: "Venue", value: ticketVenue(event), wide: true },
+          { label: "Name", value: state.name },
+          { label: "Ticket", value: state.ticket },
+        ]} />
         <div className="rsvpok__save">
           <b>Save your ticket now</b>
           <span className="small muted">Send it to your own WhatsApp so it&rsquo;s there on event day.{state.emailed ? " We also emailed it to you." : ""}</span>

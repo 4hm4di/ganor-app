@@ -1,11 +1,11 @@
 import Link from "next/link"
-import { formatDate, formatTime } from "@/lib/ganor"
 import { Icon } from "@/components/Icon"
 import { TicketQr } from "@/components/TicketQr"
 import { TicketLinkActions } from "@/components/TicketLinkActions"
 import { GetDpLink } from "@/components/GetDpLink"
+import { TicketFacts } from "@/components/TicketFacts"
 import { dpPath } from "@/lib/dp"
-import { ticketMessage } from "@/lib/ticketPicture"
+import { FACT_ICONS, ticketDate, ticketMessage, ticketTime, ticketVenue } from "@/lib/ticketPicture"
 
 export type View = {
   name: string
@@ -37,30 +37,34 @@ function seatFacts(t: View["tickets"][number]): [string, string][] {
 
 export function TicketView({ v, link, calendar, place, cancelled, refunded, ended }: { v: View; link: string; calendar: string; place: string; cancelled: boolean; refunded: boolean; ended: boolean }) {
   const ev = v.event
+  const types = [...new Set(v.tickets.map((t) => t.type ?? "Ticket"))]
   return (
     <div className="wrap tpage">
       <div className="card tcard">
         <span className="kicker"><Icon name="ticket" size={18} />Your ticket</span>
         <h1 className="tcard__title">{ev.title}</h1>
-        <div className="ev-facts">
-          <span><Icon name="calendar" />{formatDate(ev.starts_at, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</span>
-          <span><Icon name="clock" />{formatTime(ev.starts_at)}{ev.ends_at ? ` – ${formatTime(ev.ends_at)}` : ""}</span>
-          <span><Icon name="location" />{ev.venue_name}, {ev.city}</span>
-        </div>
         {(cancelled || refunded) && (
           <div className="alert alert--error" role="alert"><Icon name="warning" /><span>{cancelled ? "The host cancelled this event." : "This ticket was refunded and no longer lets you in."}</span></div>
         )}
         {!cancelled && !refunded && ended && <div className="alert alert--info" role="status"><Icon name="info" /><span>This event has ended.</span></div>}
-        <p className="tcard__who">For <b>{v.name}</b>{v.host ? <> · hosted by {v.host}</> : null}</p>
+        <TicketFacts facts={[
+          { label: "Date", value: ticketDate(ev) },
+          { label: "Time", value: ticketTime(ev) },
+          { label: "Venue", value: ticketVenue(ev), wide: true },
+          { label: "Name", value: v.name },
+          { label: "Ticket", value: v.tickets.length > 1 ? `${v.tickets.length} tickets` : types[0] ?? "Ticket" },
+          ...(v.host ? [{ label: "Host", value: v.host }] : []),
+          ...(v.ref ? [{ label: "Order", value: v.ref }] : []),
+        ]} />
         <ul className="tcard__list">
           {v.tickets.map((t) => (
             <li key={t.code} className={refunded || cancelled ? "is-void" : ""}>
               <TicketQr text={t.code} size={220} />
               <span className="rsvpok__code">{t.code}</span>
-              <span className="small muted">{t.type ?? "Ticket"}{t.checked_in ? " · checked in" : ""}{v.ref ? ` · Order ${v.ref}` : ""}</span>
+              {(v.tickets.length > 1 || t.checked_in) && <span className="small muted">{[v.tickets.length > 1 && (t.type ?? "Ticket"), t.checked_in && "Checked in"].filter(Boolean).join(" · ")}</span>}
               {seatFacts(t).length > 0 && (
-                <dl className="tcard__seat">
-                  {seatFacts(t).map(([k, val]) => <div key={k} className={k === "Seat" ? "is-main" : ""}><dt>{k}</dt><dd>{val}</dd></div>)}
+                <dl className="tcard__seat" data-n={seatFacts(t).length}>
+                  {seatFacts(t).map(([k, val]) => <div key={k} className={k === "Seat" ? "is-main" : ""}><dt><Icon name={FACT_ICONS[k] ?? "map"} size={16} />{k}</dt><dd>{val}</dd></div>)}
                 </dl>
               )}
             </li>

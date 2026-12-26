@@ -167,7 +167,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         <div className="stack">
           {ev.description ? (
             <div className="card">
-              <span className="kicker">About</span>
+              <span className="kicker"><Icon name="doc" size={18} />About</span>
               <p className="prose" style={{ marginTop: 12 }}>{ev.description}</p>
             </div>
           ) : null}
@@ -184,7 +184,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
               rel="noopener noreferrer"
               style={{ justifySelf: "start" }}
             >
-              Open in Maps
+              <Icon name="map" size={18} /><span>Open in Maps</span>
             </a>
           </div>
           {floor && (
@@ -195,7 +195,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           )}
           {host && (
             <div className="card hostcard">
-              <span className="kicker">Hosted by</span>
+              <span className="kicker"><Icon name="users" size={18} />Hosted by</span>
               <div className="hostcard__who">
                 {host.logo_url ? (
                   // eslint-disable-next-line @next/next/no-img-element

@@ -193,12 +193,14 @@ img { max-width: 100%; display: block; }
 
 /* ---------- Public event page ---------- */
 .ev-hero { background: var(--ganor-indigo); color: #fff; }
-.ev-hero__in { padding: clamp(40px, 8vw, 80px) 0 clamp(36px, 6vw, 56px); display: grid; gap: 16px; }
+.ev-hero__in { padding: clamp(40px, 8vw, 80px) 0 clamp(36px, 6vw, 56px); display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .ev-hero .kicker { color: var(--ganor-lavender); }
 .ev-hero .kicker .i { color: #fff; }
-.ev-hero h1 { font-size: clamp(36px, 7vw, 64px); line-height: 1; max-width: 18ch; }
+.ev-hero h1 { font-size: clamp(28px, 9.6vw, 36px); line-height: 1.04; max-width: 18ch; overflow-wrap: anywhere; }
+@media (min-width: 515px) { .ev-hero h1 { font-size: clamp(36px, 7vw, 64px); line-height: 1; } }
 .ev-facts { display: flex; flex-wrap: wrap; gap: 10px 24px; font: 500 16px/22px var(--ganor-font-body); color: #E9E6F7; }
-.ev-facts span { display: inline-flex; gap: 8px; align-items: center; }
+.ev-facts span { display: inline-flex; gap: 8px; align-items: flex-start; min-width: 0; overflow-wrap: anywhere; }
+.ev-facts .i { margin-top: 1px; }
 .ev-facts .i { color: var(--ganor-lavender); }
 .ev-hero .pill--halal { background: var(--ganor-marigold); }
 .ev-hero .pill--halal .i { color: var(--ganor-ink); }
@@ -1059,29 +1061,28 @@ fieldset.field > legend { padding: 0; margin-bottom: 6px; }
 .rsvpf .field input, .rsvpf .field select { width: 100%; }
 .rsvpf__send { display: grid; }
 .rsvpok { display: grid; gap: 12px; justify-items: center; text-align: center; padding: 8px 0; }
-.rsvpok__qr { width: 200px; height: 200px; padding: 10px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 1px var(--ganor-line); }
+.rsvpok__qr { box-sizing: border-box; aspect-ratio: 1; max-width: 100%; width: 200px; padding: 10px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 1px var(--ganor-line); }
 .rsvpok__qr svg { width: 100%; height: 100%; display: block; }
-.rsvpok__code { font: 800 22px/28px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .12em; }
+.rsvpok__title { font: 800 22px/28px var(--ganor-font-display); overflow-wrap: anywhere; text-wrap: balance; }
+.rsvpok .small, .tcard > .small { overflow-wrap: anywhere; text-wrap: balance; }
+.rsvpok > .small { max-width: 44ch; }
+.rsvpok__code { font: 800 22px/28px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .12em; margin-right: -.12em; }
 .rsvpok__save { display: grid; gap: 8px; justify-items: center; width: 100%; padding: 14px; border-radius: 16px; background: rgba(91, 75, 219, .06); box-shadow: inset 0 0 0 1px var(--ganor-line); }
 
 /* Ticket link actions (after RSVP, on the ticket page, and host resend): one even group.
    WhatsApp is full width; the rest share equal columns sized by the space the group has. */
 .tlinks-box { container-type: inline-size; width: 100%; }
 .tlinks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.tlinks .btn { width: 100%; min-height: 44px; justify-content: center; gap: 8px; white-space: nowrap; }
+.tlinks .btn { width: 100%; min-width: 0; min-height: 44px; padding: 0 12px; justify-content: center; gap: 8px; white-space: nowrap; }
 .tlinks .btn > span { overflow: hidden; text-overflow: ellipsis; }
 .tlinks__wa { grid-column: 1 / -1; background: #1FAF5A; color: #fff; --fill: #178F49; --on-fill: #fff; }
 .tlinks__wa:hover { background: #178F49; }
-@container (min-width: 290px) {
-  .tlinks:not([data-n="4"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .tlinks:not([data-n="4"]) > :last-child:nth-child(even) { grid-column: 1 / -1; }
+@container (min-width: 270px) {
+  .tlinks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tlinks > :last-child:nth-child(even) { grid-column: 1 / -1; }
 }
-/* The ticket page group (WhatsApp, copy, calendar, directions) needs room for "Add to calendar". */
-@container (min-width: 370px) {
-  .tlinks[data-n="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .tlinks[data-n="4"] > :last-child { grid-column: 1 / -1; }
-}
-@container (min-width: 540px) {
+/* Four: three fit side by side under WhatsApp once there's room. */
+@container (min-width: 400px) {
   .tlinks[data-n="4"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .tlinks[data-n="4"] > :last-child { grid-column: auto; }
 }
@@ -1089,14 +1090,22 @@ fieldset.field > legend { padding: 0; margin-bottom: 6px; }
 /* Private ticket page (/t/…) */
 .tpage { padding-block: 28px 56px; max-width: 560px; }
 .tcard { display: grid; gap: 14px; }
-.tcard__title { font: 800 28px/34px var(--ganor-font-display); margin: 0; overflow-wrap: anywhere; }
-.tcard .ev-facts { color: var(--text); font-size: 15px; }
-.tcard .ev-facts .i { color: var(--ganor-indigo); }
-.tcard__who { margin: 0; }
+.tcard__title { font: 800 clamp(24px, 7.4vw, 28px)/1.22 var(--ganor-font-display); margin: 0; overflow-wrap: anywhere; }
+/* Ticket details: icon and label on one line, the value under them, in two even columns. */
+.tfacts-box { container-type: inline-size; width: 100%; }
+.tfacts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px 12px; margin: 0; padding: 14px; border-radius: 18px; text-align: left; box-shadow: inset 0 0 0 1px var(--ganor-line); }
+.tfacts > div { min-width: 0; }
+.tfacts dt { display: flex; align-items: center; gap: 6px; font: var(--ganor-label); letter-spacing: .8px; text-transform: uppercase; color: var(--ganor-muted); }
+.tfacts .i, .tcard__seat .i { color: var(--ganor-indigo); }
+.tfacts dd { margin: 3px 0 0; font: 600 15px/21px var(--ganor-font-body); color: var(--text); overflow-wrap: anywhere; }
+@container (min-width: 270px) {
+  .tfacts { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+  .tfacts > .is-wide { grid-column: 1 / -1; }
+}
 .tcard__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; }
 .tcard__list li { display: grid; gap: 8px; justify-items: center; padding: 16px; border-radius: 18px; box-shadow: inset 0 0 0 1px var(--ganor-line); }
 .tcard__list li.is-void { opacity: .45; filter: grayscale(1); }
-.theme-dark .tcard .ev-facts .i { color: var(--ganor-lavender); }
+.theme-dark .tfacts .i, .theme-dark .tcard__seat > :not(.is-main) .i { color: var(--ganor-lavender); }
 @media print { .tlinks-box, .tpage .actions, .site-header, header, footer { display: none !important; } .tcard { box-shadow: none; } }
 
 /* Host: resend a guest's ticket */
@@ -2278,9 +2287,19 @@ form[data-busy="confirm"] .field, form[data-busy="confirm"] .checkrow { opacity:
 /* Seat on the ticket and at the gate */
 .tcard__seat { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; margin: 4px 0 0; }
 .tcard__seat > div { flex: 1 1 auto; min-width: 64px; max-width: 100%; display: grid; align-content: start; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--ganor-sand); text-align: center; }
-.tcard__seat dt { font: var(--ganor-label); letter-spacing: .8px; text-transform: uppercase; color: var(--ganor-muted); }
+.tcard__seat dt { display: flex; align-items: center; justify-content: center; gap: 6px; font: var(--ganor-label); letter-spacing: .8px; text-transform: uppercase; color: var(--ganor-muted); }
 .tcard__seat dd { margin: 0; font: 800 18px/24px var(--ganor-font-display); overflow-wrap: break-word; }
 .tcard__seat .is-main { background: #FFB21E; color: #15132A; }
-.tcard__seat .is-main dt { color: #15132A; }
+.tcard__seat .is-main dt, .tcard__seat .is-main .i { color: #15132A; }
+/* Even boxes once there's room: 2, 3, 2 + 2 or 3 + 2. */
+.tcard__list li { container-type: inline-size; grid-template-columns: minmax(0, 1fr); justify-items: stretch; }
+.tcard__list li > .rsvpok__qr { justify-self: center; }
+.tcard__list li > span { justify-self: center; text-align: center; }
+@container (min-width: 225px) {
+  .tcard__seat { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .tcard__seat > div { grid-column: span 2; padding-inline: 6px; }
+  .tcard__seat[data-n="1"] > div { grid-column: 1 / -1; }
+  .tcard__seat[data-n="2"] > div, .tcard__seat[data-n="4"] > div, .tcard__seat[data-n="5"] > :nth-child(n + 4) { grid-column: span 3; }
+}
 .gate__place { display: block; width: fit-content; margin: 10px auto 0; padding: 8px 14px; border-radius: 999px; background: #fff; color: #15132A; font: 700 17px/22px var(--ganor-font-body); }
 .fp__print { display: grid; gap: 8px; }
