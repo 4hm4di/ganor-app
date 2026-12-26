@@ -5,6 +5,7 @@ import { TicketQr } from "@/components/TicketQr"
 import { TicketLinkActions } from "@/components/TicketLinkActions"
 import { GetDpLink } from "@/components/GetDpLink"
 import { dpPath } from "@/lib/dp"
+import { ticketMessage } from "@/lib/ticketPicture"
 
 export type View = {
   name: string
@@ -68,8 +69,10 @@ export function TicketView({ v, link, calendar, place, cancelled, refunded, ende
         <p className="small muted" style={{ textAlign: "center" }}>Show the QR code, or read out the code, at the gate. Turn your screen brightness up.</p>
         {!cancelled && !refunded && !ended && (
           <>
-            <TicketLinkActions link={link} message={`My ticket for ${ev.title}: ${link}`} whatsappLabel="Send to WhatsApp" showOpen={false}
-              extras={[{ href: calendar, label: "Add to calendar", icon: "calendar" }, { href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${place}, Nigeria`)}`, label: "Directions", icon: "map" }]} />
+            <TicketLinkActions link={link} whatsappLabel="Send to WhatsApp" showOpen={false}
+              message={ticketMessage(ev, link, { name: v.name, tickets: v.tickets.map((t) => ({ type: t.type ?? "Ticket", code: t.code })) })}
+              pictures={v.tickets.map((t) => ({ title: ev.title, starts_at: ev.starts_at, ends_at: ev.ends_at, venue_name: ev.venue_name, city: ev.city, host: v.host, name: v.name, type: t.type ?? "Ticket", code: t.code, ref: v.ref, seat: seatFacts(t) }))}
+              extras={[{ href: calendar, label: "Calendar", icon: "calendar" }, { href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${place}, Nigeria`)}`, label: "Directions", icon: "map" }]} />
             {v.dp && <GetDpLink href={dpPath(ev.slug)} name={v.name} />}
           </>
         )}

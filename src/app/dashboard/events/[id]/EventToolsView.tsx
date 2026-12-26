@@ -234,7 +234,7 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, guestCount, 
           )}
           <div className="meter"><i style={{ "--p": guestCount ? checkedIn / guestCount : 0 } as CSSProperties} /></div>
           <p className="card__foot card__foot--plain"><span>{checkedIn.toLocaleString("en-NG")}</span>&nbsp;of {guestCount.toLocaleString("en-NG")} checked in</p>
-          {guestCount > 0 && <ResendTicket eventId={ev.id} eventTitle={ev.title} />}
+          {guestCount > 0 && <ResendTicket eventId={ev.id} event={ev} />}
           <div className="dl">
             {guestCount > PDF_GUESTS
               ? <span className="dl__btn is-off"><Icon name="doc" size={18} /><span><b>Guest list PDF</b><small>For up to {PDF_GUESTS.toLocaleString("en-NG")} guests. Use the spreadsheet.</small></span></span>

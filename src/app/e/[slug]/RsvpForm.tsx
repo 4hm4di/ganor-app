@@ -10,8 +10,9 @@ import { Icon } from "@/components/Icon"
 import { GetDpLink } from "@/components/GetDpLink"
 import { HumanCheck, waitForAnswer } from "@/components/HumanCheck"
 import { TURNSTILE_FIELD } from "@/lib/turnstile"
+import { ticketMessage, type TicketEvent } from "@/lib/ticketPicture"
 
-export function RsvpForm({ eventId, eventTitle, options, fields, stamp, full, dpHref }: { eventId: string; eventTitle: string; options: { id: string; name: string; left: number }[]; fields: RsvpField[]; stamp: string; full?: boolean; dpHref?: string }) {
+export function RsvpForm({ eventId, event, options, fields, stamp, full, dpHref }: { eventId: string; event: TicketEvent; options: { id: string; name: string; left: number }[]; fields: RsvpField[]; stamp: string; full?: boolean; dpHref?: string }) {
   const humanRef = useRef("")
   const [state, action] = useActionState<RsvpState, FormData>(async (prev, fd) => {
     fd.set(TURNSTILE_FIELD, await waitForAnswer(humanRef))
@@ -25,13 +26,15 @@ export function RsvpForm({ eventId, eventTitle, options, fields, stamp, full, dp
       <div className="rsvpok" role="status">
         <Icon name="check-circle" size={36} />
         <b style={{ font: "800 22px/28px var(--ganor-font-display)" }}>You&rsquo;re on the list, {first}</b>
-        <span className="small muted">{state.ticket} · {eventTitle}</span>
+        <span className="small muted">{state.ticket} · {event.title}</span>
         <TicketQr text={state.code} />
         <span className="rsvpok__code">{state.code}</span>
         <div className="rsvpok__save">
           <b>Save your ticket now</b>
-          <span className="small muted">Send the link to your own WhatsApp so it&rsquo;s there on event day.{state.emailed ? " We also emailed it to you." : ""}</span>
-          <TicketLinkActions link={state.link} phone={state.phone} message={`My ticket for ${eventTitle} (${state.code}): ${state.link}`} />
+          <span className="small muted">Send it to your own WhatsApp so it&rsquo;s there on event day.{state.emailed ? " We also emailed it to you." : ""}</span>
+          <TicketLinkActions link={state.link} phone={state.phone}
+            message={ticketMessage(event, state.link, { name: state.name, tickets: [{ type: state.ticket, code: state.code }] })}
+            pictures={[{ ...event, name: state.name, type: state.ticket, code: state.code }]} />
         </div>
         {dpHref && <GetDpLink href={dpHref} name={state.name} />}
         <span className="small muted">Show the QR code or read out the code at the gate. Keep the link private: anyone with it can open your ticket.</span>

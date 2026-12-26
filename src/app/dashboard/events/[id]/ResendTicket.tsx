@@ -5,8 +5,9 @@ import { findGuestTicket, type ResendState } from "./resend"
 import { SubmitButton } from "@/components/SubmitButton"
 import { TicketLinkActions } from "@/components/TicketLinkActions"
 import { Icon } from "@/components/Icon"
+import { ticketMessage, type TicketEvent } from "@/lib/ticketPicture"
 
-export function ResendTicket({ eventId, eventTitle }: { eventId: string; eventTitle: string }) {
+export function ResendTicket({ eventId, event }: { eventId: string; event: TicketEvent }) {
   const [state, action] = useActionState<ResendState, FormData>(findGuestTicket, { status: "idle" })
   return (
     <details className="adder">
@@ -27,7 +28,7 @@ export function ResendTicket({ eventId, eventTitle }: { eventId: string; eventTi
               link={state.link}
               phone={state.phone}
               whatsappLabel="Send on WhatsApp"
-              message={`Hi ${state.name.split(/\s+/)[0]}, here's your ticket for ${eventTitle}. Show the QR code at the gate: ${state.link}`}
+              message={ticketMessage(event, state.link, { hello: `Hi ${state.name.split(/\s+/)[0]}, here's your ticket. Show the QR code at the gate.` })}
             />
           </div>
         )}

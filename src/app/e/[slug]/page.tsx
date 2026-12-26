@@ -73,6 +73,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!ev) return { title: "Event not found" }
   const when = `${formatDate(ev.starts_at)} · ${formatTime(ev.starts_at)}`
   const description = `${when} · ${ev.venue_name}, ${ev.city}. Get your ticket on Ganor.`
+  // The host's banner, or a ticket with the event's details when there isn't one.
+  const preview = ev.cover_url ? { url: ev.cover_url, width: 1600, height: 800, alt: ev.title } : { url: `/e/${ev.slug}/preview.png`, width: 1200, height: 630, alt: ev.title }
   return {
     title: ev.title,
     description,
@@ -82,9 +84,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       description,
       type: "website",
       siteName: "Ganor",
-      ...(ev.cover_url ? { images: [{ url: ev.cover_url, width: 1600, height: 800, alt: ev.title }] } : {}),
+      images: [preview],
     },
-    twitter: { card: ev.cover_url ? "summary_large_image" : "summary", title: ev.title, description, ...(ev.cover_url ? { images: [ev.cover_url] } : {}) },
+    twitter: { card: "summary_large_image", title: ev.title, description, images: [preview] },
   }
 }
 
@@ -281,7 +283,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           {!ended && live && freeOptions.length > 0 && (
             <div className="stack" style={{ gap: 12 }}>
               <h3 className="section-t" style={{ fontSize: 18 }}>RSVP</h3>
-              <RsvpForm eventId={ev.id} eventTitle={ev.title} options={freeOptions} fields={parseRsvpFields(ev.rsvp_fields)} stamp={formStamp(ev.id)} full={capLeft <= 0} dpHref={dp ? dpPath(ev.slug) : undefined} />
+              <RsvpForm eventId={ev.id} event={{ title: ev.title, starts_at: ev.starts_at, ends_at: ev.ends_at, venue_name: ev.venue_name, city: ev.city, host: host?.display_name }} options={freeOptions} fields={parseRsvpFields(ev.rsvp_fields)} stamp={formStamp(ev.id)} full={capLeft <= 0} dpHref={dp ? dpPath(ev.slug) : undefined} />
             </div>
           )}
           {!ended && hasPaidTickets && (
