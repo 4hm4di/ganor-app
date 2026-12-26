@@ -25,7 +25,9 @@ function load() {
 
 // The answer to send with the form, or a short wait for it if the check is still running.
 export type HumanAnswer = { current: string }
-export async function waitForAnswer(answer: HumanAnswer, ms = 12_000) {
+export async function waitForAnswer(answer: HumanAnswer) {
+  // When Cloudflare is showing its box, the guest has to tick it: say so now rather than after a long wait.
+  const ms = document.querySelector(".humancheck[data-asks]") ? 1_500 : 12_000
   for (const end = Date.now() + ms; !answer.current && Date.now() < end;) await new Promise((r) => setTimeout(r, 150))
   const token = answer.current
   answer.current = "" // each answer works once
@@ -53,7 +55,8 @@ export function HumanCheck({ answerRef, round }: { answerRef: HumanAnswer; round
         size: "flexible",
         theme: document.documentElement.classList.contains("theme-dark") ? "dark" : "light",
         "response-field": false,
-        "before-interactive-callback": () => el.classList.add("is-on"),
+        "before-interactive-callback": () => { el.classList.add("is-on"); el.dataset.asks = "" },
+        "after-interactive-callback": () => { delete el.dataset.asks },
         callback: (token: string) => { answerRef.current = token },
         "expired-callback": () => { answerRef.current = "" },
         "error-callback": () => { answerRef.current = "" },

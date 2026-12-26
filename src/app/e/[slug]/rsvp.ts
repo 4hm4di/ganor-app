@@ -27,7 +27,7 @@ export async function submitRsvp(_prev: RsvpState, fd: FormData): Promise<RsvpSt
   if (stamp === "fast") return fail("That was quick! Check your details and press RSVP again.")
   if (stamp === "stale") return fail("This page has been open a long time. Refresh it and try again.")
   if (stamp === "bad") return fail("Refresh the page and try again.")
-  if (!(await isHuman(values[TURNSTILE_FIELD]))) return fail("We couldn't check that you're a person. Refresh the page and try again.")
+  if (!(await isHuman(values[TURNSTILE_FIELD]))) return fail("If you see a box that says you're human, tick it, then press RSVP again. If not, refresh the page and try again.")
 
   const answers: Record<string, string> = {}
   for (const [k, v] of Object.entries(values)) if (k.startsWith("a_")) answers[k.slice(2)] = v.trim()
