@@ -607,27 +607,49 @@ export async function saveRsvpFields(_prev: FormState, fd: FormData): Promise<Fo
   }
   const { supabase, userId } = await getUserId()
   if (!userId) return report({ status: "error", message: "Sign in again." })
-  const { questionLimit } = await import("@/lib/plans")
-  const { data: ev } = await supabase.from("events").select("rsvp_plan").eq("id", id).eq("host_id", userId).maybeSingle()
+  const { planInForce, questionLimit } = await import("@/lib/plans")
+  const { data: ev } = await supabase.from("events").select("rsvp_plan, plan_paid_at, status, event_kind").eq("id", id).eq("host_id", userId).maybeSingle()
   if (!ev) return report({ status: "error", message: "We couldn't find that event." })
-  if (fields.length > questionLimit(ev.rsvp_plan)) return report({ status: "error", message: `Your plan allows up to ${questionLimit(ev.rsvp_plan)} questions.` })
+  const allowed = questionLimit(planInForce(ev))
+  if (fields.length > allowed) return report({ status: "error", message: `Your plan allows up to ${allowed} questions${planInForce(ev) !== ev.rsvp_plan ? " until the new plan is paid" : ""}.` })
   const { error } = await supabase.from("events").update({ rsvp_fields: fields }).eq("id", id).eq("host_id", userId)
   if (error) return report({ status: "error", message: "We couldn't save the questions. Try again." })
   revalidatePath(`/dashboard/events/${id}`)
   return report({ status: "ok", message: fields.length ? "Saved. Guests answer these when they RSVP." : "Saved. Guests only give their name and phone." })
 }
 
-// Free RSVP event outgrowing 30 guests: pick a paid plan. The higher limit applies once Ganor confirms payment.
-export async function upgradePlan(fd: FormData) {
-  const { planById } = await import("@/lib/plans")
+// RSVP event that hasn't been paid for: move to any plan, up, down or Free. A paid plan is locked (the database checks too).
+// On a live free event the bigger limit starts once the plan is paid.
+export async function changePlan(fd: FormData) {
+  const { RSVP_PLANS, planById, questionLimit } = await import("@/lib/plans")
+  const { parseRsvpFields } = await import("@/lib/rsvp")
   const id = str(fd, "event_id")
-  const plan = planById(str(fd, "plan"))
+  const plan = RSVP_PLANS.find((p) => p.id === str(fd, "plan"))
   const { supabase, userId } = await getUserId()
-  if (!userId || plan.price === 0) return
-  const { error } = await supabase.from("events").update({ rsvp_plan: plan.id }).eq("id", id).eq("host_id", userId).is("plan_paid_at", null)
-  await flash(error ? "error" : "ok", error ? "We couldn't change the plan. Try again." : `${plan.name} plan chosen. Pay with the reference in the Plan card.`)
-  revalidatePath(`/dashboard/events/${id}`)
-  redirect(`/dashboard/events/${id}?upgraded=${plan.id}#plan`)
+  if (!userId || !plan) return
+  const { data: ev } = await supabase.from("events").select("rsvp_plan, plan_paid_at, rsvp_fields, event_kind, ticket_types(id, quantity, sold, price_kobo)").eq("id", id).eq("host_id", userId).maybeSingle()
+  const back = `/dashboard/events/${id}#plan`
+  const stop = async (message: string): Promise<never> => { await flash("error", message); redirect(back) }
+  if (!ev || ev.event_kind !== "rsvp") return stop("We couldn't find that event.")
+  if (ev.plan_paid_at) return stop("This plan is already paid, so it can't be changed. Email support@ganor.ng if you need more guests.")
+  if (ev.rsvp_plan === plan.id) redirect(back)
+
+  const before = planById(ev.rsvp_plan)
+  const fields = parseRsvpFields(ev.rsvp_fields)
+  const { data: done, error } = await supabase.from("events")
+    .update({ rsvp_plan: plan.id, ...(fields.length > questionLimit(plan.id) ? { rsvp_fields: fields.slice(0, questionLimit(plan.id)) } : {}) })
+    .eq("id", id).eq("host_id", userId).is("plan_paid_at", null).select("id").maybeSingle()
+  if (error) return stop(isFreeLimitError(error.message) ? freeLimitText(error.message) : dbMessage(error, "We couldn't change the plan. Try again later."))
+  if (!done) return stop("This plan is already paid, so it can't be changed.")
+
+  // The guest limit follows the plan: a ticket set to the old plan's full size grows with it, and none is bigger than the new plan.
+  for (const t of ev.ticket_types.filter((x) => x.price_kobo === 0)) {
+    const quantity = Math.max(t.sold, 1, t.quantity >= before.cap ? plan.cap : Math.min(t.quantity, plan.cap))
+    if (quantity !== t.quantity) await supabase.from("ticket_types").update({ quantity }).eq("id", t.id)
+  }
+  await flash("ok", plan.price === 0 ? "You're on the Free plan. Nothing to pay." : `${plan.name} plan chosen. Pay with the reference in the Plan card.`)
+  revalidatePath("/dashboard", "layout")
+  redirect(plan.price === 0 ? back : `/dashboard/events/${id}?upgraded=${plan.id}#plan`)
 }
 
 // Hide or bring back the "Finish setting up" list on the overview.

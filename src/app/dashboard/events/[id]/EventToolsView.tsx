@@ -1,5 +1,6 @@
 import { RsvpBuilder } from "./RsvpBuilder"
 import { ResendTicket } from "./ResendTicket"
+import { PlanPicker } from "./PlanPicker"
 import { RunAgain } from "./RunAgain"
 import { DpEditor } from "./DpEditor"
 import { dpPlanOk, parseDpFrame } from "@/lib/dp"
@@ -13,7 +14,7 @@ import { EventForm } from "../../EventForm"
 import { TicketForm } from "../../TicketForm"
 import { TicketRow } from "../../TicketRow"
 import { FeeSeg } from "../../FeeSeg"
-import { deleteDraft, saveEventBanner, setEventStatus, upgradePlan } from "../../actions"
+import { deleteDraft, saveEventBanner, setEventStatus } from "../../actions"
 import { PublishDialog } from "@/components/PublishDialog"
 import { HqCancelNotice } from "@/components/HqCancelNotice"
 import { VISIBILITY, type Visibility } from "@/lib/visibility"
@@ -26,7 +27,7 @@ import { Icon } from "@/components/Icon"
 import { BarChart } from "@/components/widgets/BarChart"
 import { SalesTrend } from "@/components/widgets/SalesTrend"
 import { Figure } from "@/components/widgets/Figure"
-import { RSVP_PLANS, planById, questionLimit, naira as nairaWhole } from "@/lib/plans"
+import { planById, planInForce, questionLimit, naira as nairaWhole } from "@/lib/plans"
 import { PhasePill, SALES_WAITING_LABEL } from "@/components/PhasePill"
 import { SalesNotice } from "@/components/SalesNotice"
 import type { SalesState } from "@/lib/sales"
@@ -192,26 +193,26 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, guestCount, 
                   <p className={sold >= p.cap ? "upg__full" : "small muted"}>
                     {sold >= p.cap ? <><Icon name="warning" size={18} /><b>Your free event is full ({sold} of {p.cap}).</b> New guests can&rsquo;t RSVP until you upgrade.</> : <>{sold} of {p.cap} free places taken. Upgrade any time for more guests and questions.</>}
                   </p>
-                  <form action={upgradePlan} className="upg__plans">
-                    <input type="hidden" name="event_id" value={ev.id} />
-                    {RSVP_PLANS.filter((x) => x.price > 0).map((x) => (
-                      <button key={x.id} name="plan" value={x.id} className={`upg__opt${sold >= p.cap && x.popular ? " is-hot" : ""}`}>
-                        <b>{x.name}</b><span>{nairaWhole(x.price)}</span><small>Up to {x.cap.toLocaleString("en-NG")} guests</small>
-                      </button>
-                    ))}
-                  </form>
+                  <PlanPicker eventId={ev.id} current={p.id} questions={parseRsvpFields(ev.rsvp_fields).map((f) => f.label)} hasDp={!!parseDpFrame(ev.dp_frame)} hasFloor={!!ev.floor_plans} live={live} full={free && sold >= p.cap} />
                 </div>
               )}
               {!paid && !locked && (
-                <p className="small muted">Pay by bank transfer: email <a href={`mailto:support@ganor.ng?subject=${encodeURIComponent(`RSVP plan ${p.name} · ${ev.title} · ${ev.id.slice(0, 8).toUpperCase()}`)}`}>support@ganor.ng</a> with reference <b>{ev.id.slice(0, 8).toUpperCase()}</b> and we’ll send the bank details. Once Ganor confirms your payment, the Publish button works.</p>
+                <>
+                  <p className="small muted">Pay by bank transfer: email <a href={`mailto:support@ganor.ng?subject=${encodeURIComponent(`RSVP plan ${p.name} · ${ev.title} · ${ev.id.slice(0, 8).toUpperCase()}`)}`}>support@ganor.ng</a> with reference <b>{ev.id.slice(0, 8).toUpperCase()}</b> and we’ll send the bank details. {live ? "Your new guest limit starts once Ganor confirms your payment." : "Once Ganor confirms your payment, the Publish button works."}</p>
+                  <details className="planc__change">
+                    <summary><Icon name="route" size={18} />Change plan</summary>
+                    <PlanPicker eventId={ev.id} current={p.id} questions={parseRsvpFields(ev.rsvp_fields).map((f) => f.label)} hasDp={!!parseDpFrame(ev.dp_frame)} hasFloor={!!ev.floor_plans} live={live} full={free && sold >= p.cap} />
+                  </details>
+                </>
               )}
+              {paid && !free && !locked && <p className="small muted">Paid plans can&rsquo;t be moved down. Need more guests? Email <a href={`mailto:support@ganor.ng?subject=${encodeURIComponent(`More guests · ${ev.title} · ${ev.id.slice(0, 8).toUpperCase()}`)}`}>support@ganor.ng</a>.</p>}
             </article>
           )
         })()}
 
         {!locked && <article className="card" data-reveal style={{ gridColumn: "1 / -1" }} id="rsvp">
           <header className="card__head"><h2 className="card__title"><Icon name="doc" />RSVP form</h2>{hasFree ? <span className="chips"><span className="card__tag">{planById(ev.rsvp_plan).name}</span><span className="card__tag">{planById(ev.rsvp_plan).cap.toLocaleString("en-NG")} guests</span></span> : <span className="card__tag">For free tickets</span>}</header>
-          {hasFree ? <RsvpBuilder eventId={ev.id} initial={parseRsvpFields(ev.rsvp_fields)} max={questionLimit(ev.rsvp_plan)} /> : <p className="card__empty">Add a free ticket type (price ₦0) and guests can RSVP on your event page. You choose a few short questions here.</p>}
+          {hasFree ? <RsvpBuilder eventId={ev.id} initial={parseRsvpFields(ev.rsvp_fields)} max={questionLimit(planInForce(ev))} /> : <p className="card__empty">Add a free ticket type (price ₦0) and guests can RSVP on your event page. You choose a few short questions here.</p>}
         </article>}
 
         <article className="card card--guests" id="guests" data-reveal>

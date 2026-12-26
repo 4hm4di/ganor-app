@@ -19,3 +19,6 @@ export const planById = (id: string | null | undefined) => RSVP_PLANS.find((p) =
 export const questionLimit = (plan: string) => planById(plan).questions
 export const naira = (n: number) => (n === 0 ? "Free" : `₦${n.toLocaleString("en-NG")}`)
 export const isPaidPlan = (id: string | null | undefined) => planById(id).price > 0
+// A live event that chose a bigger plan is still on Free until that plan is paid. A draft can be set up for the plan it chose.
+export const planInForce = (ev: { event_kind: string; rsvp_plan: string; plan_paid_at?: string | null; status?: string }) =>
+  ev.event_kind === "rsvp" && ev.status === "published" && !ev.plan_paid_at ? "free" : ev.rsvp_plan

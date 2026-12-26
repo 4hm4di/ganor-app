@@ -48,7 +48,7 @@ export function NewEventChooser({ open, onClose }: { open: boolean; onClose: () 
           {step === "plans" && <button type="button" className="iconbtn" aria-label="Back" onClick={() => setStep("kind")}><span style={{ display: "inline-flex", transform: "rotate(180deg)" }}><Icon name="arrow-right" size={20} /></span></button>}
           <div>
             <b id="chooser-t">{step === "kind" ? "What kind of event?" : "RSVP plans, per event"}</b>
-            <small>{step === "kind" ? "You can add more ticket types later." : "Pick the size of your guest list. You can upgrade before you publish."}</small>
+            <small>{step === "kind" ? "You can add more ticket types later." : "Pick the size of your guest list. You can change it any time before you pay."}</small>
           </div>
           <button type="button" className="burger burger--x chooser__x" aria-label="Close" onClick={close}><i /><i /></button>
         </div>
