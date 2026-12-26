@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
 import { hqLoginEmail } from "@/lib/hq"
+import { TOO_MANY_TRIES, mayTry } from "@/lib/tryLimit"
 
 export type HqLoginState = { error?: string; email?: string }
 
@@ -13,6 +14,7 @@ export async function hqLogin(_prev: HqLoginState, fd: FormData): Promise<HqLogi
   const email = String(fd.get("email") ?? "").trim().toLowerCase()
   const password = String(fd.get("password") ?? "")
   if (!email || !password) return { error: "Enter your username and password.", email }
+  if (!(await mayTry("SIGN_IN_LIMIT"))) return { error: TOO_MANY_TRIES, email }
   const supabase = await createClient()
   const { error } = await supabase.auth.signInWithPassword({ email: hqLoginEmail(email), password })
   if (error) return { error: "Those details don't work here.", email }

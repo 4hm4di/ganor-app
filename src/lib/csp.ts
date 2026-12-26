@@ -18,8 +18,8 @@ const shared = [
   `img-src 'self' data: blob: ${SUPABASE}`,
   "font-src 'self' data:",
   `connect-src 'self' ${SUPABASE} ${SUPABASE_WS} https://formsubmit.co https://*.sibforms.com https://api.paystack.co`,
-  // Paystack is listed ahead of checkout going live.
-  "frame-src https://checkout.paystack.com",
+  // Paystack is listed ahead of checkout going live. challenges.cloudflare.com is the bot check on RSVPs.
+  "frame-src https://checkout.paystack.com https://challenges.cloudflare.com",
   "media-src 'self' blob:",
   "worker-src 'self' blob:",
   "object-src 'none'",
@@ -32,7 +32,7 @@ const shared = [
 export function pageCsp(nonce: string, dev = process.env.NODE_ENV === "development") {
   // 'strict-dynamic': scripts the nonced ones load (Next's page chunks) are trusted too.
   // The host list is only a fallback for old browsers that don't understand nonces.
-  const script = `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://js.paystack.co${dev ? " 'unsafe-eval'" : ""}`
+  const script = `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://js.paystack.co https://challenges.cloudflare.com${dev ? " 'unsafe-eval'" : ""}`
   return ["default-src 'self'", script, ...shared].join("; ")
 }
 

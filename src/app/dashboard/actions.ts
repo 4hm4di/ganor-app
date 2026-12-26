@@ -63,6 +63,10 @@ function readEvent(fd: FormData) {
   }
 }
 
+// Four random characters so two events with the same name get different links. Private events get a long one
+// from the database when they first go live.
+const linkEnding = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join("")
+
 export async function createEvent(_prev: FormState, fd: FormData): Promise<FormState> {
   const { supabase, userId } = await requireHost()
   const { fields: base0, errors, row } = readEvent(fd)
@@ -80,7 +84,7 @@ export async function createEvent(_prev: FormState, fd: FormData): Promise<FormS
   const base = slugify(row.title) || "event"
   let id: string | null = null
   for (let attempt = 0; attempt < 4 && !id; attempt++) {
-    const suffix = Math.random().toString(36).slice(2, 6)
+    const suffix = linkEnding()
     const { data, error } = await supabase
       .from("events")
       .insert({ ...row, host_id: userId, slug: `${base}-${suffix}`, event_kind: kind, ...(kind === "rsvp" ? { rsvp_plan: plan.id } : {}) })
@@ -88,7 +92,7 @@ export async function createEvent(_prev: FormState, fd: FormData): Promise<FormS
       .single()
     if (data) id = data.id
     else if (error && isFreeLimitError(error.message)) return report({ status: "error", message: freeLimitText(error.message), fields })
-    else if (error && error.code !== "23505") return report({ status: "error", message: "We couldn't save the event. Try again.", fields })
+    else if (error && error.code !== "23505") return report({ status: "error", message: dbMessage(error, "We couldn't save the event. Try again."), fields })
   }
   if (!id) return report({ status: "error", message: "We couldn't save the event. Try again.", fields })
 
@@ -160,7 +164,7 @@ export async function runAgain(_prev: FormState, fd: FormData): Promise<FormStat
   let id: string | null = null
   for (let attempt = 0; attempt < 4 && !id; attempt++) {
     const { data, error } = await supabase.from("events").insert({
-      host_id: userId, slug: `${base}-${Math.random().toString(36).slice(2, 6)}`, title: old.title, description: old.description, category: old.category, city: old.city,
+      host_id: userId, slug: `${base}-${linkEnding()}`, title: old.title, description: old.description, category: old.category, city: old.city,
       venue_name: old.venue_name, venue_address: old.venue_address, starts_at: starts, ends_at: ends, halal_friendly: old.halal_friendly, visibility: old.visibility,
       event_kind: old.event_kind, fee_mode: old.fee_mode, cover_url: cover,
       rsvp_fields: Array.isArray(old.rsvp_fields) ? old.rsvp_fields.slice(0, rsvp ? plan.questions : 6) : [],
@@ -169,7 +173,7 @@ export async function runAgain(_prev: FormState, fd: FormData): Promise<FormStat
     }).select("id").single()
     if (data) id = data.id
     else if (error && isFreeLimitError(error.message)) return fail(freeLimitText(error.message))
-    else if (error && error.code !== "23505") return fail("We couldn't make the new event. Try again later.")
+    else if (error && error.code !== "23505") return fail(dbMessage(error, "We couldn't make the new event. Try again later."))
   }
   if (!id) return fail("We couldn't make the new event. Try again later.")
 
@@ -260,7 +264,7 @@ export async function addTicketType(_prev: FormState, fd: FormData): Promise<For
     max_per_order: maxPer,
     sort_order: count ?? 0,
   })
-  if (error) return report({ status: "error", message: "We couldn't add the ticket. Try again.", fields })
+  if (error) return report({ status: "error", message: dbMessage(error, "We couldn't add the ticket. Try again."), fields })
   await revalidateEvent(supabase, event_id)
   return report({ status: "ok", message: `${fields.name} added.` })
 }

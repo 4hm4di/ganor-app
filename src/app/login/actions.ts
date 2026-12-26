@@ -7,6 +7,7 @@ import { landingFor } from "@/lib/onboarding"
 import { createClient } from "@/lib/supabase/server"
 import { PASSWORD_MIN, PROVIDERS, safeNext, siteOrigin, type ProviderId } from "@/lib/auth"
 import { LEAKED_PASSWORD, isLeakedPassword } from "@/lib/pwned"
+import { TOO_MANY_TRIES, mayTry } from "@/lib/tryLimit"
 
 export type AuthState = { status: "idle" | "sent" | "confirm" | "exists" | "error"; message?: string; email?: string }
 
@@ -30,6 +31,7 @@ export async function signInWithPassword(_prev: AuthState, fd: FormData): Promis
   const next = safeNext(read(fd, "next"))
   if (!EMAIL_RE.test(email)) return { status: "error", message: "Enter a valid email address.", email }
   if (!password) return { status: "error", message: "Enter your password.", email }
+  if (!(await mayTry("SIGN_IN_LIMIT"))) return { status: "error", message: TOO_MANY_TRIES, email }
 
   const supabase = await createClient()
   const { data, error } = await supabase.auth.signInWithPassword({ email, password })
@@ -55,6 +57,7 @@ export async function signUpWithPassword(_prev: AuthState, fd: FormData): Promis
   if (password.length < PASSWORD_MIN) return { status: "error", message: `Use at least ${PASSWORD_MIN} characters for your password.`, email }
   if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) return { status: "error", message: "Use letters and numbers in your password.", email }
   if (await isLeakedPassword(password)) return { status: "error", message: LEAKED_PASSWORD, email }
+  if (!(await mayTry("EMAIL_LIMIT"))) return { status: "error", message: TOO_MANY_TRIES, email }
 
   const supabase = await createClient()
   const origin = await siteOrigin()
@@ -79,6 +82,7 @@ export async function sendLoginLink(_prev: AuthState, fd: FormData): Promise<Aut
   const email = read(fd, "email").toLowerCase()
   const next = safeNext(read(fd, "next"))
   if (!EMAIL_RE.test(email)) return { status: "error", message: "Enter a valid email address.", email }
+  if (!(await mayTry("EMAIL_LIMIT"))) return { status: "error", message: TOO_MANY_TRIES, email }
 
   const supabase = await createClient()
   const origin = await siteOrigin()
@@ -116,6 +120,7 @@ export async function signInWithProvider(fd: FormData) {
 export async function sendPasswordReset(_prev: AuthState, fd: FormData): Promise<AuthState> {
   const email = read(fd, "email").toLowerCase()
   if (!EMAIL_RE.test(email)) return { status: "error", message: "Enter a valid email address.", email }
+  if (!(await mayTry("EMAIL_LIMIT"))) return { status: "error", message: TOO_MANY_TRIES, email }
   const supabase = await createClient()
   const origin = await siteOrigin()
   const { error } = await supabase.auth.resetPasswordForEmail(email, {

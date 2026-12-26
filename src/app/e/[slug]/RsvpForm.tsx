@@ -1,6 +1,6 @@
 "use client"
 
-import { useActionState } from "react"
+import { useActionState, useRef } from "react"
 import { submitRsvp, type RsvpState } from "./rsvp"
 import { TicketQr } from "@/components/TicketQr"
 import { TicketLinkActions } from "@/components/TicketLinkActions"
@@ -8,9 +8,15 @@ import type { RsvpField } from "@/lib/rsvp"
 import { SubmitButton } from "@/components/SubmitButton"
 import { Icon } from "@/components/Icon"
 import { GetDpLink } from "@/components/GetDpLink"
+import { HumanCheck, waitForAnswer } from "@/components/HumanCheck"
+import { TURNSTILE_FIELD } from "@/lib/turnstile"
 
 export function RsvpForm({ eventId, eventTitle, options, fields, stamp, full, dpHref }: { eventId: string; eventTitle: string; options: { id: string; name: string; left: number }[]; fields: RsvpField[]; stamp: string; full?: boolean; dpHref?: string }) {
-  const [state, action] = useActionState<RsvpState, FormData>(submitRsvp, { status: "idle" })
+  const humanRef = useRef("")
+  const [state, action] = useActionState<RsvpState, FormData>(async (prev, fd) => {
+    fd.set(TURNSTILE_FIELD, await waitForAnswer(humanRef))
+    return submitRsvp(prev, fd)
+  }, { status: "idle" })
   const open = options.filter((o) => o.left > 0)
 
   if (state.status === "ok") {
@@ -72,7 +78,10 @@ export function RsvpForm({ eventId, eventTitle, options, fields, stamp, full, dp
           )}
         </label>
       ))}
-      <SubmitButton block pendingText="Saving your place…">RSVP for free</SubmitButton>
+      <div className="rsvpf__send">
+        <HumanCheck answerRef={humanRef} round={state} />
+        <SubmitButton block pendingText="Saving your place…">RSVP for free</SubmitButton>
+      </div>
       <p className="small muted">Your details go to the host of this event. See Ganor&rsquo;s <a href="https://ganor.ng/privacy.html">privacy policy</a>.</p>
     </form>
   )

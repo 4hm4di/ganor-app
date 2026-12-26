@@ -5,6 +5,8 @@ import { checkStamp, deviceKey, netKey, rsvpKey, siteOrigin } from "@/lib/rsvp-g
 import { sendTicketEmail } from "@/lib/mail"
 import { formatDate, formatTime } from "@/lib/ganor"
 import { flash } from "@/lib/flash"
+import { isHuman } from "@/lib/human"
+import { TURNSTILE_FIELD } from "@/lib/turnstile"
 
 export type RsvpState =
   | { status: "idle" | "error"; message?: string; values?: Record<string, string> }
@@ -17,6 +19,7 @@ export async function submitRsvp(_prev: RsvpState, fd: FormData): Promise<RsvpSt
   fd.forEach((v, k) => { if (typeof v === "string" && !k.startsWith("$")) values[k] = v })
   const keep = { ...values }
   delete keep.stamp
+  delete keep[TURNSTILE_FIELD]
   const fail = async (message: string): Promise<RsvpState> => { await flash("error", message); return { status: "error", message, values: keep } }
   if (values.website) return fail("Something went wrong. Try again.") // honeypot for bots
   if (!rsvpKey()) return fail("RSVPs are paused for a moment. Try again shortly.")
@@ -24,6 +27,7 @@ export async function submitRsvp(_prev: RsvpState, fd: FormData): Promise<RsvpSt
   if (stamp === "fast") return fail("That was quick! Check your details and press RSVP again.")
   if (stamp === "stale") return fail("This page has been open a long time. Refresh it and try again.")
   if (stamp === "bad") return fail("Refresh the page and try again.")
+  if (!(await isHuman(values[TURNSTILE_FIELD]))) return fail("We couldn't check that you're a person. Refresh the page and try again.")
 
   const answers: Record<string, string> = {}
   for (const [k, v] of Object.entries(values)) if (k.startsWith("a_")) answers[k.slice(2)] = v.trim()
