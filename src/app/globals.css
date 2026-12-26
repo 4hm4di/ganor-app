@@ -1935,7 +1935,7 @@ form[data-busy="confirm"] .field, form[data-busy="confirm"] .checkrow { opacity:
 @media (max-width: 600px) { .todo__alert a { grid-template-columns: auto minmax(0, 1fr); } .todo__cta { grid-column: 2; justify-self: start; } }
 
 /* Phone ticket bar on event pages (TicketBar): fixed to the bottom, gone from 900px up. */
-.tbar { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 40; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 10px 10px 18px; border-radius: 999px; background: var(--surface, #fff); color: var(--text); box-shadow: 0 10px 30px rgba(20, 16, 60, .22); border: 1px solid var(--line, rgba(0,0,0,.08)); transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1), opacity 220ms cubic-bezier(0.23, 1, 0.32, 1); }
+.tbar { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 40; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 10px 10px 30px; border-radius: 999px; background: var(--surface, #fff); color: var(--text); box-shadow: 0 10px 30px rgba(20, 16, 60, .22); border: 1px solid var(--line, rgba(0,0,0,.08)); transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1), opacity 220ms cubic-bezier(0.23, 1, 0.32, 1); }
 .tbar.is-away { transform: translateY(calc(100% + 24px)); opacity: 0; pointer-events: none; }
 .tbar__price { display: grid; line-height: 1.2; min-width: 0; }
 .tbar__price b { font: 700 16px/1.2 var(--ganor-font-display); white-space: nowrap; }

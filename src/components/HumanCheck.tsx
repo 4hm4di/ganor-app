@@ -27,8 +27,11 @@ function load() {
 export type HumanAnswer = { current: string }
 export async function waitForAnswer(answer: HumanAnswer) {
   // When Cloudflare is showing its box, the guest has to tick it: say so now rather than after a long wait.
-  const ms = document.querySelector(".humancheck[data-asks]") ? 1_500 : 12_000
-  for (const end = Date.now() + ms; !answer.current && Date.now() < end;) await new Promise((r) => setTimeout(r, 150))
+  const asks = () => !!document.querySelector(".humancheck[data-asks]")
+  for (let end = Date.now() + 12_000; !answer.current && Date.now() < end;) {
+    await new Promise((r) => setTimeout(r, 150))
+    if (asks()) end = Math.min(end, Date.now() + 1_500)
+  }
   const token = answer.current
   answer.current = "" // each answer works once
   return token
