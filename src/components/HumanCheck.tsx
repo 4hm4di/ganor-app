@@ -27,7 +27,7 @@ function load() {
 export type HumanAnswer = { current: string }
 const FAILED = "failed"
 export async function waitForAnswer(answer: HumanAnswer) {
-  for (const end = Date.now() + 4_000; !answer.current && Date.now() < end;) await new Promise((r) => setTimeout(r, 100))
+  for (const end = Date.now() + 1_500; !answer.current && Date.now() < end;) await new Promise((r) => setTimeout(r, 100))
   const token = answer.current === FAILED ? "" : answer.current
   answer.current = "" // each answer works once
   return token
