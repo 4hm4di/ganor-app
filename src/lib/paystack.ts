@@ -1,7 +1,7 @@
 import "server-only"
 import { NG_BANKS, type Bank } from "@/lib/banks"
 
-// Paystack calls made from the server. The secret key lives only in Vercel (PAYSTACK_SECRET_KEY);
+// Paystack calls made from the server. The secret key lives only in Cloudflare (PAYSTACK_SECRET_KEY);
 // until it's added, the bank list falls back to the built-in one and account names are typed by hand.
 const API = "https://api.paystack.co"
 const key = () => process.env.PAYSTACK_SECRET_KEY?.trim() || null

@@ -1,5 +1,5 @@
 // Wording shown to buyers. Bump the version whenever the text changes; orders store the version they agreed to.
-export const CONSENT_VERSION = "2026-11-v1"
+export const CONSENT_VERSION = "2026-12-v1"
 
 // Under the WhatsApp number at checkout (a notice, not a checkbox: delivering the ticket is part of the purchase).
 export const CHECKOUT_NOTICE =
@@ -11,7 +11,7 @@ export const RATING_CONSENT_LABEL =
 
 // Beside the Pay button.
 export const CHECKOUT_PRIVACY_LINE =
-  "Your details are stored with service providers outside Nigeria (including Supabase, Vercel and Meta/WhatsApp) and kept for 6 months after the event. Organisers can't use your number for promotions. See our Privacy Notice for your rights, including the right to complain to the Nigeria Data Protection Commission."
+  "Your details are stored with service providers outside Nigeria (including Supabase, Cloudflare and Meta/WhatsApp) and kept for 6 months after the event. Organisers can't use your number for promotions. See our Privacy Notice for your rights, including the right to complain to the Nigeria Data Protection Commission."
 
 // WhatsApp Utility template "ganor_rate_event" (submit to Meta). {{1}} first name, {{2}} event, {{3}} date, {{4}} order, {{5}} link expiry.
 // Button: "Rate this event", URL https://app.ganor.ng/r/{{1}}

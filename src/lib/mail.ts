@@ -1,7 +1,7 @@
 import "server-only"
 import { HOST_WELCOME_HTML, HOST_WELCOME_SUBJECT, HOST_WELCOME_TEXT } from "./emails/host-welcome"
 
-// Transactional email through Brevo's API. Quietly does nothing until BREVO_API_KEY is set in Vercel,
+// Transactional email through Brevo's API. Quietly does nothing until BREVO_API_KEY is set as a Cloudflare secret,
 // so RSVPs never fail because of email. The sender must be a verified Brevo sender.
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!)

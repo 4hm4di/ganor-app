@@ -1,7 +1,7 @@
 import "server-only"
 import { headers } from "next/headers"
 
-// Who is asking, and on which address. The app runs on Vercel or Cloudflare, and each one puts the
+// Who is asking, and on which address. The app runs on Cloudflare (Vercel kept as a fallback), and each one puts the
 // visitor's real address in a different header. Only the header written by the host we are on can be
 // trusted: a visitor can send any of the others themselves.
 export const onCloudflare = () => typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers"
