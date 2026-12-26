@@ -660,3 +660,47 @@ export async function setSetupHidden(fd: FormData) {
   await flash(error ? "error" : "ok", error ? "We couldn't change that. Try again." : hide ? "To-do list hidden. Bring it back from the top of your overview any time." : "Your to-do list is back on the overview.")
   revalidatePath("/dashboard", "layout")
 }
+
+// Marketing emails: only ever sent to hosts who ticked the box. The wording they saw is kept with their choice.
+export async function saveMarketing(_prev: FormState, fd: FormData): Promise<FormState> {
+  const { supabase } = await requireHost()
+  const on = fd.get("marketing") === "1"
+  const { error } = await supabase.rpc("set_marketing_consent", { p_ok: on, p_wording: "host-email-2026-12-v1" })
+  if (error) return report({ status: "error", message: "We couldn't save that. Try again later." })
+  revalidatePath("/dashboard/profile")
+  return report({ status: "ok", message: on ? "Saved. You'll get our marketing emails." : "Saved. No marketing emails." })
+}
+
+// Pay for an RSVP plan on Paystack. The database sets the price from the plan on the event.
+export async function payForPlan(fd: FormData) {
+  const { supabase, userId } = await requireHost()
+  const id = str(fd, "event_id")
+  const back = `/dashboard/events/${id}#plan`
+  const { payMode, startPayment } = await import("@/lib/paystack")
+  const { rsvpKey, siteOrigin } = await import("@/lib/rsvp-guard")
+  const { planById } = await import("@/lib/plans")
+  const mode = payMode()
+  const { data: who } = await supabase.auth.getUser()
+  const email = who.user?.id === userId ? who.user?.email : null
+  if (!mode || !email) { await flash("error", "Payments are paused for a moment. Try again later."); redirect(back) }
+  const { data, error } = await supabase.rpc("plan_checkout_start", { p_key: rsvpKey(), p_mode: mode, p_event: id })
+  if (error) { await flash("error", dbMessage(error, "We couldn't start your payment. Try again later.")); redirect(back) }
+  const c = data as { reference: string; total_kobo: number; plan: string; title: string }
+  const origin = await siteOrigin()
+  const url = await startPayment({ reference: c.reference, amountKobo: c.total_kobo, email, callback: `${origin}/pay/${c.reference}`, cancel: `${origin}${back}`, label: `${planById(c.plan).name} plan · ${c.title}`.slice(0, 120) })
+  if (!url) { await flash("error", "We couldn't open the payment page. You haven't been charged. Try again later."); redirect(back) }
+  redirect(url)
+}
+
+// The host has sent a guest's money back: the ticket stops working, the place reopens and the guest gets an email.
+export async function markRefunded(fd: FormData) {
+  const { supabase } = await requireHost()
+  const { data, error } = await supabase.rpc("host_mark_refunded", { p_order: str(fd, "order_id") })
+  if (error) { await flash("error", dbMessage(error, "We couldn't mark that refunded. Try again later.")); return }
+  const r = data as { email: string | null; name: string; total_kobo: number; event: string }
+  const { sendRefundEmail } = await import("@/lib/mail")
+  const { formatNaira } = await import("@/lib/ganor")
+  const told = r.email ? await sendRefundEmail({ to: r.email, name: r.name, event: r.event, amount: formatNaira(r.total_kobo) }) : false
+  await flash("ok", `Marked refunded. ${r.name}'s ticket no longer works${told ? ", and we've emailed them" : ""}.`)
+  revalidatePath("/dashboard", "layout")
+}

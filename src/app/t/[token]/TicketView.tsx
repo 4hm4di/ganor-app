@@ -35,7 +35,7 @@ function seatFacts(t: View["tickets"][number]): [string, string][] {
   return all.filter((x): x is [string, string] => !!x[1])
 }
 
-export function TicketView({ v, link, calendar, place, cancelled, refunded, ended }: { v: View; link: string; calendar: string; place: string; cancelled: boolean; refunded: boolean; ended: boolean }) {
+export function TicketView({ v, link, calendar, place, cancelled, refunded, ended, paid = false }: { paid?: boolean; v: View; link: string; calendar: string; place: string; cancelled: boolean; refunded: boolean; ended: boolean }) {
   const ev = v.event
   const types = [...new Set(v.tickets.map((t) => t.type ?? "Ticket"))]
   return (
@@ -43,6 +43,7 @@ export function TicketView({ v, link, calendar, place, cancelled, refunded, ende
       <div className="card tcard">
         <span className="kicker"><Icon name="ticket" size={18} />Your ticket</span>
         <h1 className="tcard__title">{ev.title}</h1>
+        {paid && !cancelled && !refunded && <div className="alert alert--ok" role="status"><Icon name="check-circle" /><span><b>Payment received.</b> Send {v.tickets.length > 1 ? "your tickets" : "your ticket"} to your own WhatsApp below, so it&rsquo;s there on event day. We&rsquo;re emailing you the link too.</span></div>}
         {(cancelled || refunded) && (
           <div className="alert alert--error" role="alert"><Icon name="warning" /><span>{cancelled ? "The host cancelled this event." : "This ticket was refunded and no longer lets you in."}</span></div>
         )}

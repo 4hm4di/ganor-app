@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation"
 import { getUserId } from "@/lib/supabase/server"
 import { EventToolsView, type ToolsGuest } from "./EventToolsView"
 import { paidSalesState } from "@/lib/sales"
+import { payMode } from "@/lib/paystack"
 
 export const metadata: Metadata = { title: "Event tools" }
 
@@ -16,7 +17,7 @@ export default async function EventTools({
   searchParams,
 }: {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ again?: string; created?: string; published?: string; error?: string; upgraded?: string }>
+  searchParams: Promise<{ again?: string; created?: string; published?: string; error?: string; upgraded?: string; paid?: string }>
 }) {
   const { id } = await params
   const sp = await searchParams
@@ -52,6 +53,11 @@ export default async function EventTools({
     : []
   const daysLeft = Math.max(0, Math.ceil((new Date(ev.starts_at).getTime() - nowMs()) / 86_400_000))
   const team = (gate ?? []).map((g) => g.host_staff as unknown as { display_name: string; active: boolean } | null).filter((s): s is { display_name: string; active: boolean } => !!s)
+  // Plans are paid online once Paystack is set up for this host; until then, by bank transfer.
+  const owesPlan = ev.event_kind === "rsvp" && ev.rsvp_plan !== "free" && !ev.plan_paid_at
+  const mode = payMode()
+  const payState = owesPlan && mode ? ((await supabase.rpc("my_pay_state")).data as { mode: string; open: boolean } | null) : null
+  const pay = payState?.open && payState.mode === mode ? mode : null
   const hasContact = Boolean(prof?.contact_whatsapp || prof?.contact_phone)
-  return <EventToolsView ev={ev} userId={userId} publicUrl={publicUrl} sp={sp} guests={g.latest} guestCount={g.guests} checkedIn={g.checked_in} daily={g.daily} scanHours={scanHours} daysLeft={daysLeft} hasContact={hasContact} team={team} sales={paidSalesState(payout)} hqNote={ev.status === "cancelled" ? hqNote : null} />
+  return <EventToolsView ev={ev} userId={userId} publicUrl={publicUrl} sp={sp} guests={g.latest} guestCount={g.guests} checkedIn={g.checked_in} daily={g.daily} scanHours={scanHours} daysLeft={daysLeft} hasContact={hasContact} team={team} pay={pay} sales={paidSalesState(payout)} hqNote={ev.status === "cancelled" ? hqNote : null} />
 }

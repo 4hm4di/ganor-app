@@ -24,8 +24,9 @@ const gcal = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, "").r
 
 // A guest's private ticket. The link (sent by the guest to their own WhatsApp, emailed, or resent by
 // the host) is the only key; there is no account to sign in to.
-export default async function TicketPage({ params }: { params: Promise<{ token: string }> }) {
+export default async function TicketPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ paid?: string }> }) {
   const { token } = await params
+  const { paid } = await searchParams
   const v = await getTicket(token)
   if (!v) notFound()
   const ev = v.event
@@ -37,5 +38,5 @@ export default async function TicketPage({ params }: { params: Promise<{ token: 
   const refunded = v.status === "refunded"
   const ended = new Date(end).getTime() < nowMs()
 
-  return <TicketView v={v} link={link} calendar={calendar} place={place} cancelled={cancelled} refunded={refunded} ended={ended} />
+  return <TicketView v={v} link={link} calendar={calendar} place={place} cancelled={cancelled} refunded={refunded} ended={ended} paid={paid === "1"} />
 }

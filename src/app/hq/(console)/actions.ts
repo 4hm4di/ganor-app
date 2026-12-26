@@ -102,7 +102,38 @@ export async function setPayoutStatus(fd: FormData) {
     return
   }
   const { error } = await supabase.rpc("admin_set_payout_status", { p_host: String(fd.get("host_id")), p_status: String(fd.get("status")), p_note: String(fd.get("status")) === "rejected" ? String(fd.get("note") ?? "") || undefined : undefined })
-  await flash(error ? "error" : "ok", error ? dbMessage(error, "We couldn't update those payout details.") : `Payout details marked ${String(fd.get("status")) === "verified" ? "checked" : String(fd.get("status"))}.`)
+  // A verified account is linked to Paystack straight away, so the host's paid tickets go on sale. If that can't happen yet,
+  // the account stays verified and the Connect button is there for later.
+  const linked = !error && String(fd.get("status")) === "verified" ? await linkPayout(supabase, String(fd.get("host_id"))) : null
+  await flash(error ? "error" : "ok", error ? dbMessage(error, "We couldn't update those payout details.") : linked?.ok ? "Verified and connected to Paystack. Their paid tickets can go on sale." : `Payout details marked ${String(fd.get("status")) === "verified" ? "checked" : String(fd.get("status"))}.`)
+  revalidatePath("/hq", "layout")
+}
+
+type Db = NonNullable<Awaited<ReturnType<typeof db>>>
+async function linkPayout(supabase: Db, hostId: string): Promise<{ ok: boolean; message: string }> {
+  const { createSubaccount, payMode } = await import("@/lib/paystack")
+  const { rsvpKey } = await import("@/lib/rsvp-guard")
+  const mode = payMode()
+  if (!mode) return { ok: false, message: "Add the Paystack key in Cloudflare first." }
+  const [{ data: state }, { data: a }] = await Promise.all([
+    supabase.rpc("admin_pay_state"),
+    supabase.from("payout_accounts").select("business_name, bank_code, account_number, settlement_email, status").eq("host_id", hostId).maybeSingle(),
+  ])
+  const s = state as { mode: string; testers: string[] } | null
+  if (!s || !a || a.status !== "verified") return { ok: false, message: "Verify the payout details first." }
+  if (s.mode !== mode) return { ok: false, message: `The Paystack key is a ${mode} key, but Ganor is in ${s.mode} mode.` }
+  if (s.mode === "test" && !s.testers.includes(hostId)) return { ok: false, message: "Payments are in test mode, and this host isn't on the test list." }
+  const made = await createSubaccount({ businessName: a.business_name, bankCode: a.bank_code, accountNumber: a.account_number, hostId, email: a.settlement_email })
+  if (!made.ok) return { ok: false, message: `Paystack said: ${made.message}` }
+  const { error } = await supabase.rpc("admin_link_payout", { p_key: rsvpKey(), p_mode: mode, p_host: hostId, p_code: made.data.subaccount_code, p_bank_code: a.bank_code, p_account: a.account_number })
+  return error ? { ok: false, message: dbMessage(error, "We couldn't save the Paystack link. Try again later.") } : { ok: true, message: "Connected to Paystack. Their paid tickets can go on sale." }
+}
+
+export async function connectPayout(fd: FormData) {
+  const supabase = await db()
+  if (!supabase) return
+  const r = await linkPayout(supabase, String(fd.get("host_id")))
+  await flash(r.ok ? "ok" : "error", r.message)
   revalidatePath("/hq", "layout")
 }
 

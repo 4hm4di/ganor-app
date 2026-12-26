@@ -1,18 +1,17 @@
-import { createClient } from "@supabase/supabase-js"
 import { validPaystackSignature } from "@/lib/paystack-signature"
+import { publicClient } from "@/lib/supabase/public"
 import { rsvpKey } from "@/lib/rsvp-guard"
-import type { Database } from "@/lib/database.types"
+import { REFERENCE, settlePayment } from "@/lib/payments"
 
-// Paystack webhook (set this URL in the Paystack dashboard when checkout goes live).
+// Paystack webhook. Set this URL in the Paystack dashboard, once for test and once for live.
 // 1. The signature must match the raw body, or nothing happens.
-// 2. The transaction is fetched again from Paystack, so only what Paystack itself reports counts.
-// 3. The database marks the order paid only if the amount and currency match it exactly, once
-//    per reference; repeat deliveries are answered 200 and change nothing.
+// 2. The payment is fetched again from Paystack, so only what Paystack itself reports counts.
+// 3. The database issues tickets only if the amount and currency match the order exactly, once per reference.
 // A 5xx answer makes Paystack retry later; anything already handled answers 200.
 const MAX_BODY = 100_000
 const secret = () => process.env.PAYSTACK_SECRET_KEY?.trim() || null
 
-type ChargeData = { reference?: string; amount?: number; currency?: string; status?: string }
+type Data = { reference?: string; amount?: number; transaction?: { reference?: string; amount?: number }; transaction_reference?: string }
 
 export async function POST(request: Request) {
   const key = secret()
@@ -23,43 +22,23 @@ export async function POST(request: Request) {
     return Response.json({ error: "Bad signature" }, { status: 401 })
   }
 
-  let body: { event?: string; data?: ChargeData }
+  let body: { event?: string; data?: Data }
   try {
     body = JSON.parse(raw)
   } catch {
     return Response.json({ error: "Bad body" }, { status: 400 })
   }
-  // Only successful charges change anything for now; other events are acknowledged.
-  if (body.event !== "charge.success") return Response.json({ received: true })
-  const reference = String(body.data?.reference ?? "")
-  if (!/^[A-Za-z0-9._=-]{1,120}$/.test(reference)) return Response.json({ error: "Bad reference" }, { status: 400 })
+  const kind = String(body.event ?? "")
+  const reference = String(body.data?.reference ?? body.data?.transaction?.reference ?? body.data?.transaction_reference ?? "")
 
-  // Re-check with Paystack rather than trusting the webhook body's amount.
-  let tx: ChargeData | undefined
-  try {
-    const res = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
-      headers: { Authorization: `Bearer ${key}` },
-      cache: "no-store",
-      signal: AbortSignal.timeout(8000),
-    })
-    if (!res.ok) return Response.json({ error: "Verify failed" }, { status: 502 })
-    tx = ((await res.json()) as { data?: ChargeData }).data
-  } catch {
-    return Response.json({ error: "Verify failed" }, { status: 502 })
+  // Disputes and refunds are written down for HQ; nothing changes by itself.
+  if (/^(charge\.dispute|refund)\./.test(kind)) {
+    const { error } = await publicClient().rpc("paystack_note", { p_key: rsvpKey(), p_reference: reference, p_kind: kind, p_amount_kobo: Math.round(Number(body.data?.amount ?? body.data?.transaction?.amount ?? 0)) || 0 })
+    return error ? Response.json({ error: "Not recorded" }, { status: 500 }) : Response.json({ received: true })
   }
-  if (!tx || tx.status !== "success" || tx.reference !== reference || typeof tx.amount !== "number") {
-    return Response.json({ received: true, outcome: "not_successful" })
-  }
-
-  const supabase = createClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  })
-  const { data: outcome, error } = await supabase.rpc("paystack_charge_success", {
-    p_key: rsvpKey(),
-    p_reference: reference,
-    p_amount_kobo: tx.amount,
-    p_currency: String(tx.currency ?? ""),
-  })
-  if (error) return Response.json({ error: "Not recorded" }, { status: 500 })
+  // Payments that didn't come from Ganor's checkout (a payment page, say) are acknowledged and left alone.
+  if (kind !== "charge.success" || !REFERENCE.test(reference)) return Response.json({ received: true })
+  const { outcome } = await settlePayment(reference)
+  if (outcome === "retry") return Response.json({ error: "Try again" }, { status: 502 })
   return Response.json({ received: true, outcome })
 }

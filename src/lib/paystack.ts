@@ -57,3 +57,67 @@ export async function resolveAccount(bankCode: string, accountNumber: string): P
     return { status: "unavailable" }
   }
 }
+
+// ---------- Checkout ----------
+export type PayMode = "test" | "live"
+export function payMode(): PayMode | null {
+  const k = key()
+  return k?.startsWith("sk_test_") ? "test" : k?.startsWith("sk_live_") ? "live" : null
+}
+
+type Answer<T> = { ok: true; data: T } | { ok: false; message: string }
+async function call<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<Answer<T>> {
+  const k = key()
+  if (!k) return { ok: false, message: "Payments aren't set up yet" }
+  try {
+    const res = await fetch(`${API}${path}`, {
+      method: init.method ?? "GET",
+      headers: { Authorization: `Bearer ${k}`, ...(init.body ? { "Content-Type": "application/json" } : {}) },
+      body: init.body ? JSON.stringify(init.body) : undefined,
+      cache: "no-store",
+      signal: AbortSignal.timeout(12_000),
+    })
+    const body = (await res.json().catch(() => null)) as { status?: boolean; message?: string; data?: T } | null
+    if (!res.ok || !body?.status || body.data === undefined) {
+      console.error("Paystack said no:", path.split("?")[0], res.status, body?.message)
+      return { ok: false, message: String(body?.message ?? "No answer") }
+    }
+    return { ok: true, data: body.data }
+  } catch (e) {
+    console.error("Paystack didn't answer:", path.split("?")[0], e instanceof Error ? e.message : e)
+    return { ok: false, message: "No answer" }
+  }
+}
+
+// Opens a payment page for this exact amount. With `split`, the host's share settles straight to their bank and
+// `ganorKobo` stays with Ganor, which also pays the gateway's charge out of it.
+export async function startPayment(p: { reference: string; amountKobo: number; email: string; callback: string; cancel: string; label: string; phone?: string; split?: { subaccount: string; ganorKobo: number } }) {
+  const r = await call<{ authorization_url: string }>("/transaction/initialize", {
+    method: "POST",
+    body: {
+      reference: p.reference, amount: p.amountKobo, currency: "NGN", email: p.email, callback_url: p.callback,
+      channels: ["card", "bank_transfer", "ussd", "bank"],
+      ...(p.split ? { subaccount: p.split.subaccount, transaction_charge: p.split.ganorKobo, bearer: "account" } : {}),
+      metadata: {
+        cancel_action: p.cancel,
+        custom_fields: [{ display_name: "For", variable_name: "for", value: p.label }, ...(p.phone ? [{ display_name: "Phone", variable_name: "phone", value: p.phone }] : [])],
+      },
+    },
+  })
+  return r.ok && /^https:\/\/checkout\.paystack\.com\//.test(r.data.authorization_url) ? r.data.authorization_url : null
+}
+
+export type Charge = { reference: string; status: string; amount: number; currency: string }
+export async function verifyPayment(reference: string): Promise<Charge | "unknown" | null> {
+  const r = await call<Charge>(`/transaction/verify/${encodeURIComponent(reference)}`)
+  if (r.ok) return r.data.reference === reference && typeof r.data.amount === "number" ? r.data : null
+  return /not found/i.test(r.message) ? "unknown" : null
+}
+
+// The host's own payout line at Paystack. The real split is set on each payment; the percentage is only Paystack's required default.
+export async function createSubaccount(p: { businessName: string; bankCode: string; accountNumber: string; hostId: string; email?: string | null }) {
+  return call<{ subaccount_code: string }>("/subaccount", {
+    method: "POST",
+    body: { business_name: p.businessName, settlement_bank: p.bankCode, bank_code: p.bankCode, account_number: p.accountNumber, percentage_charge: 6, description: `Ganor host ${p.hostId}`, ...(p.email ? { primary_contact_email: p.email } : {}) },
+  })
+}

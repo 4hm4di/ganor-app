@@ -2,7 +2,8 @@ import Link from "next/link"
 import { formatDate, formatNaira, formatTime } from "@/lib/ganor"
 import { maskAccount } from "@/lib/banks"
 import { planById, naira } from "@/lib/plans"
-import { setPayoutStatus, setPlanPaid } from "../actions"
+import { connectPayout, setPayoutStatus, setPlanPaid } from "../actions"
+import { ConnectButton } from "./ConnectButton"
 import { Icon } from "@/components/Icon"
 import { GanorWallet, type GanorWalletData } from "../GanorWallet"
 import { Figure } from "@/components/widgets/Figure"
@@ -47,7 +48,19 @@ const when = (iso: string) => `${formatDate(iso, { day: "numeric", month: "short
 export type PayoutRow = { host_id: string; host_name: string; account_type: string | null; business_name: string | null; bank_name: string | null; account_number: string | null; account_name: string | null; status: string; status_note: string | null; updated_at: string | null; paid_events: number; gross_kobo: number; tickets_sold: number }
 export type PlanDue = { event_id: string; title: string; host_name: string; plan: string; paid_at: string | null; starts_at: string }
 
-export function PayoutsView({ sp, all, plans, found, trackError, wallet = null }: { sp: Search; all: PayoutRow[]; plans: PlanDue[]; found: Tracked[] | null; trackError: string; wallet?: GanorWalletData }) {
+export type PayIssue = { reference: string; kind: string; outcome: string; amount_kobo: number | null; at: string; buyer: string | null; phone: string | null; event: string | null }
+export type PayState = { mode: "test" | "live"; testers: string[]; issues: PayIssue[] }
+
+// What HQ needs to do about a payment that didn't end in a ticket or a plan.
+const ISSUE: Record<string, string> = {
+  sold_out: "Paid after the tickets sold out. No ticket was issued: the host owes them a refund.",
+  event_cancelled: "Paid for an event that had been cancelled. The host owes them a refund.",
+  amount_mismatch: "The amount paid doesn't match the order. Nothing was issued: check it in Paystack.",
+  plan_paid_twice: "The host paid for the same plan twice. Refund this one from Paystack.",
+  not_pending: "Paid on an order that was already closed. Check it in Paystack.",
+}
+
+export function PayoutsView({ sp, all, plans, found, trackError, wallet = null, pay = null, keyMode = null, connected = [] }: { pay?: PayState | null; keyMode?: "test" | "live" | null; connected?: string[]; sp: Search; all: PayoutRow[]; plans: PlanDue[]; found: Tracked[] | null; trackError: string; wallet?: GanorWalletData }) {
   const tab: Tab = sp.tab === "plans" || sp.tab === "track" ? sp.tab : "accounts"
   const due = plans.filter((p) => !p.paid_at)
   const toCheck = all.filter((r) => r.status === "pending").length
@@ -73,6 +86,26 @@ export function PayoutsView({ sp, all, plans, found, trackError, wallet = null }
     <div className="stack">
       <h1 className="hq__h1"><Icon name="wallet" size={26} />Payouts</h1>
       <p className="muted">Check hosts&rsquo; bank details, confirm RSVP plan transfers, and look up any ticket.</p>
+
+      {pay && (keyMode === null
+        ? <div className="alert alert--info" role="status"><Icon name="info" /><span><b>Online payments are off.</b> They start when the Paystack key is added in Cloudflare.</span></div>
+        : keyMode !== pay.mode
+          ? <div className="alert alert--error" role="alert"><Icon name="warning" /><span><b>Payments are paused.</b> Ganor is in {pay.mode} mode but the Paystack key is a {keyMode} key.</span></div>
+          : pay.mode === "test" && <div className="alert alert--warn" role="status"><Icon name="info" /><span><b>Payments are in test mode.</b> No real money moves, and only hosts on the test list ({all.filter((r) => pay.testers.includes(r.host_id)).map((r) => r.host_name).join(", ") || "none yet"}) can sell. Test sales show in these totals until they&rsquo;re deleted.</span></div>)}
+      {pay && pay.issues.length > 0 && (
+        <section className="card stack" style={{ gap: 12 }}>
+          <h2 className="card__title"><Icon name="warning" />Payments to look at <span className="ptabs__n">{pay.issues.length}</span></h2>
+          <ul className="payissues">
+            {pay.issues.map((x, i) => (
+              <li key={i}>
+                <b>{x.amount_kobo ? formatNaira(Number(x.amount_kobo)) : "Payment"} · {x.event ?? "Unknown event"}</b>
+                <small>{x.kind.startsWith("charge.dispute") ? "A buyer opened a dispute with their bank. Answer it in Paystack before the deadline." : ISSUE[x.outcome] ?? x.outcome}</small>
+                <small className="muted">{[x.buyer, x.phone, when(x.at)].filter(Boolean).join(" · ")} · <span className="mono">{x.reference}</span></small>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className={wallet ? "hqwallet" : undefined}>
       {wallet && <GanorWallet w={wallet} />}
@@ -130,6 +163,7 @@ export function PayoutsView({ sp, all, plans, found, trackError, wallet = null }
                         </dl>
                       ) : <small><Icon name="warning" size={14} /> No payout account yet, but they sell paid tickets. They can&rsquo;t be paid until they add one.</small>}
                       <small className="pacct__sales"><Icon name="ticket" size={14} />{r.tickets_sold.toLocaleString("en-NG")} paid tickets · {formatNaira(Number(r.gross_kobo))} sales · {r.paid_events} paid {r.paid_events === 1 ? "event" : "events"}{r.updated_at ? ` · details updated ${formatDate(r.updated_at, { day: "numeric", month: "short" })}` : ""}</small>
+                      {r.status === "verified" && <small><Icon name={connected.includes(r.host_id) ? "check-circle" : "clock"} size={14} /> {connected.includes(r.host_id) ? "Connected to Paystack: sales settle to this account" : "Not connected to Paystack yet, so paid tickets aren\u2019t on sale"}</small>}
                       {r.status === "rejected" && r.status_note && <small className="pacct__note"><Icon name="info" size={14} />Note to host: {r.status_note}</small>}
                     </div>
                     {r.bank_name && (
@@ -140,6 +174,7 @@ export function PayoutsView({ sp, all, plans, found, trackError, wallet = null }
                           <input name="note" placeholder="e.g. Account name doesn't match" maxLength={200} defaultValue={r.status === "rejected" ? r.status_note ?? "" : ""} />
                         </label>
                         <div className="actions" style={{ gap: 6 }}>
+                          {r.status === "verified" && !connected.includes(r.host_id) && keyMode && <ConnectButton action={connectPayout} />}
                           {r.status !== "verified" && <SubmitButton name="status" value="verified" size="xs" arrow={false} pendingText="Saving…">Mark verified</SubmitButton>}
                           {r.status !== "rejected" && <SubmitButton name="status" value="rejected" variant="danger" size="xs" arrow={false} pendingText="Saving…">Reject</SubmitButton>}
                         </div>

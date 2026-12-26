@@ -6,6 +6,8 @@ import { createClient, getUserId } from "@/lib/supabase/server"
 import { publicClient } from "@/lib/supabase/public"
 import { remember } from "@/lib/shortMemory"
 import { RsvpForm } from "./RsvpForm"
+import { BuyForm } from "./BuyForm"
+import { payMode } from "@/lib/paystack"
 import { parseRsvpFields } from "@/lib/rsvp"
 import { planById } from "@/lib/plans"
 import { dpOpen, dpPath } from "@/lib/dp"
@@ -119,7 +121,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const fp = ev.floor_plans as unknown as { plan: unknown; shown: boolean } | null
   const floor = fp?.shown ? parseFloorPlan(fp.plan) : null
   const hasPaidTickets = tickets.some((t) => t.price_kobo > 0)
-  const paidOpen = live && !ended && hasPaidTickets ? await paidSalesOpen(ev.id) : false
+  const paidOpen = live && !ended && hasPaidTickets && payMode() !== null ? await paidSalesOpen(ev.id) : false
   const url = `${await siteOrigin()}/e/${ev.slug}`
   const when = `${formatDate(ev.starts_at)} · ${formatTime(ev.starts_at)}`
   const buyerPays = ev.fee_mode !== "absorb"
@@ -182,7 +184,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
               href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([ev.venue_name, ev.venue_address, ev.city, "Nigeria"].filter(Boolean).join(", "))}`}
               target="_blank"
               rel="noopener noreferrer"
-              style={{ justifySelf: "start" }}
+              style={{ justifySelf: "start", gap: 8 }}
             >
               <Icon name="map" size={18} /><span>Open in Maps</span>
             </a>
@@ -258,7 +260,10 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         <aside id="tickets" tabIndex={-1} className="ev-side card stack" aria-labelledby="tickets-h">
           <span className="kicker"><Icon name="ticket" size={18} />Tickets</span>
           <h2 id="tickets-h" className="section-t">{ended ? "This event has ended" : tickets.length && tickets.every((t) => t.price_kobo === 0) ? "Free entry" : "Get your ticket"}</h2>
-          {tickets.length ? (
+          {paidOpen ? (
+            <BuyForm eventId={ev.id} stamp={formStamp(ev.id)} buyerPays={buyerPays} test={payMode() === "test"} feeNote={buyerPays ? `The ticket fee is ${FEE_LABEL} per ticket, ${FEE_INCLUDES}.` : ""}
+              options={tickets.filter((t) => t.price_kobo > 0).map((t) => ({ id: t.id, name: t.name, description: t.description, price: t.price_kobo, left: t.quantity - t.sold, max: t.max_per_order, on: t.on_sale }))} />
+          ) : tickets.length ? (
             <div className="tt">
               {tickets.map((t) => {
                 const left = t.quantity - t.sold
@@ -286,20 +291,17 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
               <RsvpForm eventId={ev.id} event={{ title: ev.title, starts_at: ev.starts_at, ends_at: ev.ends_at, venue_name: ev.venue_name, city: ev.city, host: host?.display_name }} options={freeOptions} fields={parseRsvpFields(ev.rsvp_fields)} stamp={formStamp(ev.id)} full={capLeft <= 0} dpHref={dp ? dpPath(ev.slug) : undefined} />
             </div>
           )}
-          {!ended && hasPaidTickets && (
-            <div className="alert alert--info"><Icon name="info" /><span>{paidOpen
-              ? "Ticket sales open soon. Pay by card, transfer or USSD, and get your ticket on WhatsApp."
-              : "Paid tickets for this event aren’t on sale yet. Check back soon, or message the host."}</span></div>
+          {!ended && hasPaidTickets && !paidOpen && (
+            <div className="alert alert--info"><Icon name="info" /><span>Paid tickets for this event aren&rsquo;t on sale yet. Check back soon, or message the host.</span></div>
           )}
         </aside>
         {live && !ended && tickets.length > 0 && (() => {
           const paid = tickets.filter((t) => t.price_kobo > 0)
           const from = paid.length ? Math.min(...paid.map((t) => t.price_kobo)) : 0
           const soldOut = tickets.every((t) => t.quantity - t.sold <= 0)
-          // Paid tickets can't be bought on the page yet (no online checkout), so the bar never
-          // promises "Get tickets" for them: it shows them and says sales open soon.
-          const label = soldOut ? "See tickets" : !paid.length ? "RSVP" : "See tickets"
-          const note = soldOut ? "Sold out" : paid.length ? "Sales open soon" : undefined
+          // The bar only promises "Get tickets" once they can really be bought here.
+          const label = soldOut ? "See tickets" : !paid.length ? "RSVP" : paidOpen ? "Get tickets" : "See tickets"
+          const note = soldOut ? "Sold out" : paid.length && !paidOpen ? "Sales open soon" : undefined
           return <TicketBar label={label} price={paid.length ? `From ${formatNaira(from)}` : "Free entry"} note={note} />
         })()}
       </div>

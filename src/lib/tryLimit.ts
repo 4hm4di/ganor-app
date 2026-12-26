@@ -5,7 +5,7 @@ import { visitorIp } from "./requestInfo"
 // Supabase sees every sign-in as coming from this server, so without this one person guessing
 // passwords could use up everybody's allowance. Off Cloudflare there is no counter: always allowed.
 type Limiter = { limit(o: { key: string }): Promise<{ success: boolean }> }
-type Name = "SIGN_IN_LIMIT" | "EMAIL_LIMIT" | "UNSURE_LIMIT" | "UNSURE_EVENT_LIMIT"
+type Name = "SIGN_IN_LIMIT" | "EMAIL_LIMIT" | "UNSURE_LIMIT" | "UNSURE_EVENT_LIMIT" | "PAY_LIMIT"
 
 export const TOO_MANY_TRIES = "Too many tries just now. Try again later."
 

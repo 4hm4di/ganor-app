@@ -83,6 +83,12 @@ export type Database = {
           },
         ]
       }
+      host_marketing: {
+        Row: { host_id: string; email_ok: boolean; wording: string; granted_at: string | null; withdrawn_at: string | null }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       profiles: {
         Row: {
           bio: string
@@ -360,6 +366,15 @@ export type Database = {
       ticket_view: { Args: { p_token: string }; Returns: Json }
       free_rsvp_allowance: { Args: Record<string, never>; Returns: Json }
       event_paid_sales_open: { Args: { p_event: string }; Returns: boolean }
+      checkout_start: { Args: { p_key: string; p_mode: string; p_event: string; p_items: Json; p_name: string; p_phone: string; p_email: string; p_device: string; p_net: string }; Returns: Json }
+      checkout_result: { Args: { p_key: string; p_reference: string }; Returns: Json }
+      plan_checkout_start: { Args: { p_key: string; p_mode: string; p_event: string }; Returns: Json }
+      paystack_note: { Args: { p_key: string; p_reference: string; p_kind: string; p_amount_kobo: number }; Returns: undefined }
+      my_pay_state: { Args: Record<string, never>; Returns: Json }
+      host_mark_refunded: { Args: { p_order: string }; Returns: Json }
+      admin_pay_state: { Args: Record<string, never>; Returns: Json }
+      admin_link_payout: { Args: { p_key: string; p_mode: string; p_host: string; p_code: string; p_bank_code: string; p_account: string }; Returns: undefined }
+      set_marketing_consent: { Args: { p_ok: boolean; p_wording: string }; Returns: undefined }
       host_find_guest: { Args: { p_event: string; p_phone: string }; Returns: Json }
       admin_track_ticket: { Args: { p_q: string }; Returns: Json }
       admin_wallet: { Args: Record<string, never>; Returns: Json }

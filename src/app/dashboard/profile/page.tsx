@@ -6,6 +6,7 @@ import { getUserId } from "@/lib/supabase/server"
 import { ProfileForm } from "./ProfileForm"
 import { Icon } from "@/components/Icon"
 import { EmailForm } from "./EmailForm"
+import { MarketingForm } from "./MarketingForm"
 import { PayoutForm, type Payout } from "./PayoutForm"
 import { ImageUpload } from "@/components/ImageUpload"
 import { saveHostLogo } from "../actions"
@@ -19,10 +20,11 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
   const sp = await searchParams
   const { supabase, userId, email } = await getUserId()
   if (!userId) redirect("/login")
-  const [{ data: p }, { data: contact }, { data: payout }, earned, banks] = await Promise.all([
+  const [{ data: p }, { data: contact }, { data: payout }, { data: marketing }, earned, banks] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", userId).single(),
     supabase.from("host_contacts").select("phone").eq("host_id", userId).maybeSingle(),
     supabase.from("payout_accounts").select("account_type, business_name, bank_code, bank_name, account_number, account_name, settlement_email, settlement_phone, status, status_note").eq("host_id", userId).maybeSingle(),
+    supabase.from("host_marketing").select("email_ok").eq("host_id", userId).maybeSingle(),
     hostEarnings(supabase, 0),
     listBanks(),
   ])
@@ -78,6 +80,9 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
         </div>
         <div className="card">
           <EmailForm current={email ?? ""} />
+        </div>
+        <div className="card" id="marketing">
+          <MarketingForm on={marketing?.email_ok ?? false} />
         </div>
       </div>
     </div>

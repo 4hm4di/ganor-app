@@ -105,7 +105,7 @@ export function EarningsView({ e, account, plans }: { e: Earnings; account: Wall
       {plans.length > 0 && (
         <section className="stack wallet__sec">
           <h2 className="wallet__h2"><Icon name="add-user" size={20} />RSVP plans</h2>
-          <p className="small muted">What you pay Ganor for bigger free RSVP events, by bank transfer.</p>
+          <p className="small muted">What you pay Ganor for bigger free RSVP events, one payment per event.</p>
           <ul className="card wtx" data-reveal>
             {plans.map((p) => {
               const plan = planById(p.rsvp_plan)

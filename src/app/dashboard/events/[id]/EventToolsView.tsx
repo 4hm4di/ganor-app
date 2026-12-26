@@ -14,7 +14,7 @@ import { EventForm } from "../../EventForm"
 import { TicketForm } from "../../TicketForm"
 import { TicketRow } from "../../TicketRow"
 import { FeeSeg } from "../../FeeSeg"
-import { deleteDraft, saveEventBanner, setEventStatus } from "../../actions"
+import { deleteDraft, saveEventBanner, setEventStatus, payForPlan } from "../../actions"
 import { PublishDialog } from "@/components/PublishDialog"
 import { HqCancelNotice } from "@/components/HqCancelNotice"
 import { VISIBILITY, type Visibility } from "@/lib/visibility"
@@ -53,7 +53,7 @@ export type ToolsGuest = { name: string; ticket: string; in: boolean }
 const dayLabel = (d: string) => formatDate(`${d}T12:00:00Z`, { day: "numeric", month: "short" })
 const hourLabel = (h: number) => `${((h + 11) % 12) + 1}${h < 12 ? "am" : "pm"}`
 
-export function EventToolsView({ ev, userId, publicUrl, sp, guests, guestCount, checkedIn, daily, scanHours, daysLeft, hasContact, team = [], sales, hqNote }: { hqNote?: { note: string; created_at: string } | null; sales?: SalesState; team?: { display_name: string; active: boolean }[]; hasContact: boolean; ev: ToolsEvent; userId: string; publicUrl: string; sp: { again?: string; created?: string; published?: string; error?: string; upgraded?: string }; guests: ToolsGuest[]; guestCount: number; checkedIn: number; daily: { day: string; count: number }[]; scanHours: { hour: number; count: number }[]; daysLeft: number }) {
+export function EventToolsView({ ev, userId, publicUrl, sp, guests, guestCount, checkedIn, daily, scanHours, daysLeft, hasContact, team = [], sales, hqNote, pay = null }: { pay?: "test" | "live" | null; hqNote?: { note: string; created_at: string } | null; sales?: SalesState; team?: { display_name: string; active: boolean }[]; hasContact: boolean; ev: ToolsEvent; userId: string; publicUrl: string; sp: { again?: string; created?: string; published?: string; error?: string; upgraded?: string; paid?: string }; guests: ToolsGuest[]; guestCount: number; checkedIn: number; daily: { day: string; count: number }[]; scanHours: { hour: number; count: number }[]; daysLeft: number }) {
   const hasFree = ev.ticket_types.some((t) => t.price_kobo === 0)
   const publicPath = `/e/${ev.slug}`
   const tickets = ev.ticket_types ?? []
@@ -113,7 +113,8 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, guestCount, 
       {hqNote && <HqCancelNotice note={hqNote.note} at={hqNote.created_at} />}
       {sp.created && <div className="alert alert--ok" role="status" style={{ marginBottom: 14 }}><Icon name="check-circle" /><span>{sp.created === "rsvp" ? "Free event created as a draft. Choose your RSVP questions below, add a banner, then publish." : "Event created as a draft. Add a banner and your ticket types, then publish."}</span></div>}
       {sp.again && <div className="alert alert--ok" role="status" style={{ marginBottom: 14 }}><Icon name="check-circle" /><span>This is your new event. Check the details, then publish. The old one and its guest list haven&rsquo;t changed.</span></div>}
-      {sp.upgraded && <div className="alert alert--ok" role="status" style={{ marginBottom: 14 }}><Icon name="check-circle" /><span>Plan chosen. Pay with the reference in the Plan card; the new guest limit starts as soon as Ganor confirms it.</span></div>}
+      {sp.paid && ev.plan_paid_at && <div className="alert alert--ok" role="status" style={{ marginBottom: 14 }}><Icon name="check-circle" /><span><b>Payment received.</b> Your {planById(ev.rsvp_plan).name} plan is on{live ? "." : ". Publish when you’re ready."}</span></div>}
+      {sp.upgraded && !ev.plan_paid_at && <div className="alert alert--ok" role="status" style={{ marginBottom: 14 }}><Icon name="check-circle" /><span>{pay ? "Plan chosen. Pay in the Plan card and it starts straight away." : "Plan chosen. Pay with the reference in the Plan card; the new guest limit starts as soon as Ganor confirms it."}</span></div>}
       {sp.published && <div className="alert alert--ok" role="status" style={{ marginBottom: 14 }}><Icon name="check-circle" /><span>Your event is live. Share the link below.</span></div>}
       {sp.error && <div className="alert alert--error" role="alert" style={{ marginBottom: 14 }}><Icon name="warning" /><span>{ERRORS[sp.error] ?? "Something went wrong."}</span>{sp.error === "contact" && <Link href="/dashboard/profile" className="alert__link">Add contact</Link>}</div>}
       {!hasContact && !live && !locked && sp.error !== "contact" && <div className="alert alert--warn" role="status" style={{ marginBottom: 14 }}><Icon name="phone" /><span>Before you publish, add a WhatsApp or call number to your host profile. Email and social links are optional.</span><Link href="/dashboard/profile" className="alert__link">Add contact</Link></div>}
@@ -198,7 +199,14 @@ export function EventToolsView({ ev, userId, publicUrl, sp, guests, guestCount, 
               )}
               {!paid && !locked && (
                 <>
-                  <p className="small muted">Pay by bank transfer: email <a href={`mailto:support@ganor.ng?subject=${encodeURIComponent(`RSVP plan ${p.name} · ${ev.title} · ${ev.id.slice(0, 8).toUpperCase()}`)}`}>support@ganor.ng</a> with reference <b>{ev.id.slice(0, 8).toUpperCase()}</b> and we’ll send the bank details. {live ? "Your new guest limit starts once Ganor confirms your payment." : "Once Ganor confirms your payment, the Publish button works."}</p>
+                  {pay ? (
+                    <form action={payForPlan} className="stack" style={{ gap: 10 }}>
+                      <input type="hidden" name="event_id" value={ev.id} />
+                      {pay === "test" && <div className="alert alert--warn" role="status"><Icon name="info" /><span><b>Test mode.</b> No real money moves. Pick a test card on the payment page.</span></div>}
+                      <div><SubmitButton pendingText="Opening the payment page…">Pay {nairaWhole(p.price)}</SubmitButton></div>
+                      <p className="small muted">Card, transfer or USSD. {live ? "Your new guest limit starts" : "You can publish"} as soon as it goes through. Plan fees aren&rsquo;t refundable once the event is published.</p>
+                    </form>
+                  ) : <p className="small muted">Pay by bank transfer: email <a href={`mailto:support@ganor.ng?subject=${encodeURIComponent(`RSVP plan ${p.name} · ${ev.title} · ${ev.id.slice(0, 8).toUpperCase()}`)}`}>support@ganor.ng</a> with reference <b>{ev.id.slice(0, 8).toUpperCase()}</b> and we’ll send the bank details. {live ? "Your new guest limit starts once Ganor confirms your payment." : "Once Ganor confirms your payment, the Publish button works."}</p>}
                   <details className="planc__change">
                     <summary><Icon name="route" size={18} />Change plan</summary>
                     <PlanPicker eventId={ev.id} current={p.id} questions={parseRsvpFields(ev.rsvp_fields).map((f) => f.label)} hasDp={!!parseDpFrame(ev.dp_frame)} hasFloor={!!ev.floor_plans} live={live} full={free && sold >= p.cap} />

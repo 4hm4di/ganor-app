@@ -18,13 +18,13 @@ const shared = [
   `img-src 'self' data: blob: ${SUPABASE}`,
   "font-src 'self' data:",
   `connect-src 'self' ${SUPABASE} ${SUPABASE_WS} https://formsubmit.co https://*.sibforms.com https://api.paystack.co`,
-  // Paystack is listed ahead of checkout going live. challenges.cloudflare.com is the bot check on RSVPs.
+  // challenges.cloudflare.com is the bot check on RSVPs.
   "frame-src https://checkout.paystack.com https://challenges.cloudflare.com",
   "media-src 'self' blob:",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
-  "form-action 'self' https://formsubmit.co https://*.sibforms.com",
+  "form-action 'self' https://checkout.paystack.com https://formsubmit.co https://*.sibforms.com",
   "frame-ancestors 'none'",
   "upgrade-insecure-requests",
 ]
