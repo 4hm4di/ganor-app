@@ -6,6 +6,7 @@ import { sendTicketEmail } from "@/lib/mail"
 import { formatDate, formatTime } from "@/lib/ganor"
 import { flash } from "@/lib/flash"
 import { isHuman } from "@/lib/human"
+import { mayTry } from "@/lib/tryLimit"
 import { TURNSTILE_FIELD } from "@/lib/turnstile"
 
 export type RsvpState =
@@ -27,7 +28,10 @@ export async function submitRsvp(_prev: RsvpState, fd: FormData): Promise<RsvpSt
   if (stamp === "fast") return fail("That was quick! Check your details and press RSVP again.")
   if (stamp === "stale") return fail("This page has been open a long time. Refresh it and try again.")
   if (stamp === "bad") return fail("Refresh the page and try again.")
-  if (!(await isHuman(values[TURNSTILE_FIELD]))) return fail("If you see a box that says you're human, tick it, then press RSVP again. If not, refresh the page and try again.")
+  // Real guests sometimes fail the bot check (in-app browsers, ad blockers), so a miss slows them down
+  // rather than turning them away: a script gets a trickle, a person never notices.
+  if (!(await isHuman(values[TURNSTILE_FIELD])) && !((await mayTry("UNSURE_LIMIT")) && (await mayTry("UNSURE_EVENT_LIMIT", `event:${values.event_id}`))))
+    return fail("A lot of people are RSVPing right now. Wait a minute and try again.")
 
   const answers: Record<string, string> = {}
   for (const [k, v] of Object.entries(values)) if (k.startsWith("a_")) answers[k.slice(2)] = v.trim()

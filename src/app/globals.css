@@ -1058,7 +1058,6 @@ fieldset.field > legend { padding: 0; margin-bottom: 6px; }
 .rsvpf { display: grid; gap: 14px; }
 .rsvpf .field input, .rsvpf .field select { width: 100%; }
 .rsvpf__send { display: grid; }
-.humancheck.is-on { margin-bottom: 14px; }
 .rsvpok { display: grid; gap: 12px; justify-items: center; text-align: center; padding: 8px 0; }
 .rsvpok__qr { width: 200px; height: 200px; padding: 10px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 1px var(--ganor-line); }
 .rsvpok__qr svg { width: 100%; height: 100%; display: block; }

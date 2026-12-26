@@ -5,17 +5,18 @@ import { visitorIp } from "./requestInfo"
 // Supabase sees every sign-in as coming from this server, so without this one person guessing
 // passwords could use up everybody's allowance. Off Cloudflare there is no counter: always allowed.
 type Limiter = { limit(o: { key: string }): Promise<{ success: boolean }> }
-type Name = "SIGN_IN_LIMIT" | "EMAIL_LIMIT"
+type Name = "SIGN_IN_LIMIT" | "EMAIL_LIMIT" | "UNSURE_LIMIT" | "UNSURE_EVENT_LIMIT"
 
 export const TOO_MANY_TRIES = "Too many tries just now. Try again later."
 
-export async function mayTry(name: Name) {
+// Counted per visitor, or against `key` when one is given (an event, say).
+export async function mayTry(name: Name, key?: string) {
   const ctx = (globalThis as Record<symbol, unknown>)[Symbol.for("__cloudflare-context__")] as { env?: Record<string, unknown> } | undefined
   const limiter = ctx?.env?.[name] as Limiter | undefined
-  const ip = limiter ? await visitorIp() : ""
-  if (!limiter || !ip) return true
+  const who = limiter ? key ?? (await visitorIp()) : ""
+  if (!limiter || !who) return true
   try {
-    return (await limiter.limit({ key: ip })).success
+    return (await limiter.limit({ key: who })).success
   } catch {
     return true
   }

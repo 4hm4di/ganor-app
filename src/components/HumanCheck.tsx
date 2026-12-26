@@ -23,21 +23,17 @@ function load() {
   return loading
 }
 
-// The answer to send with the form, or a short wait for it if the check is still running.
+// The answer to send with the form. If the check is still running, wait for it briefly; if it failed, don't wait.
 export type HumanAnswer = { current: string }
+const FAILED = "failed"
 export async function waitForAnswer(answer: HumanAnswer) {
-  // When Cloudflare is showing its box, the guest has to tick it: say so now rather than after a long wait.
-  const asks = () => !!document.querySelector(".humancheck[data-asks]")
-  for (let end = Date.now() + 12_000; !answer.current && Date.now() < end;) {
-    await new Promise((r) => setTimeout(r, 150))
-    if (asks()) end = Math.min(end, Date.now() + 1_500)
-  }
-  const token = answer.current
+  for (const end = Date.now() + 4_000; !answer.current && Date.now() < end;) await new Promise((r) => setTimeout(r, 100))
+  const token = answer.current === FAILED ? "" : answer.current
   answer.current = "" // each answer works once
   return token
 }
 
-// Cloudflare's bot check. It takes no space and shows nothing unless Cloudflare wants the guest to tick a box.
+// Cloudflare's bot check, in invisible mode: guests see nothing and never have anything to tick.
 // It loads when the form comes near the screen, and runs again after each try (`round` changes).
 export function HumanCheck({ answerRef, round }: { answerRef: HumanAnswer; round: unknown }) {
   const box = useRef<HTMLDivElement>(null)
@@ -50,19 +46,15 @@ export function HumanCheck({ answerRef, round }: { answerRef: HumanAnswer; round
     let gone = false
     const start = async () => {
       const t = await load()
-      if (gone || !t || id.current) return
+      if (gone || id.current) return
+      if (!t) { answerRef.current = FAILED; return } // blocked on this phone: don't make them wait
       id.current = t.render(el, {
         sitekey: TURNSTILE_SITE_KEY,
         action: TURNSTILE_ACTION,
-        appearance: "interaction-only",
-        size: "flexible",
-        theme: document.documentElement.classList.contains("theme-dark") ? "dark" : "light",
         "response-field": false,
-        "before-interactive-callback": () => { el.classList.add("is-on"); el.dataset.asks = "" },
-        "after-interactive-callback": () => { delete el.dataset.asks },
         callback: (token: string) => { answerRef.current = token },
         "expired-callback": () => { answerRef.current = "" },
-        "error-callback": () => { answerRef.current = "" },
+        "error-callback": () => { answerRef.current = FAILED; return true },
       })
     }
     const seen = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { seen.disconnect(); void start() } }, { rootMargin: "600px" })
@@ -81,5 +73,5 @@ export function HumanCheck({ answerRef, round }: { answerRef: HumanAnswer; round
     if (id.current) api()?.reset(id.current)
   }, [round])
 
-  return <div ref={box} className="humancheck" />
+  return <div ref={box} aria-hidden="true" />
 }
