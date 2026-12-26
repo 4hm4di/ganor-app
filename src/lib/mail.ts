@@ -47,11 +47,11 @@ export async function sendTicketEmail(m: { to: string; name: string; event: stri
 }
 
 // The host marked a paid order as refunded: tell the guest, so nobody is marked refunded without hearing about it.
-export async function sendRefundEmail(m: { to: string; name: string; event: string; amount: string }) {
+export async function sendRefundEmail(m: { to: string; name: string; event: string; amount: string; cancelled: boolean }) {
   const key = process.env.BREVO_API_KEY
   if (!key) return false
   const first = m.name.split(/\s+/)[0] || "there"
-  const lines = [`The host of ${m.event} has marked your ${m.amount} ticket payment as refunded, so the ticket no longer works.`, "The host sends the money back to you directly. If it hasn't arrived in 3 working days, reply to this email and we'll look into it."]
+  const lines = [`The host of ${m.event} has marked your ticket as refunded, so it no longer works. Your refund is ${m.amount}: ${m.cancelled ? "everything you paid" : "the ticket price"}.`, "The host sends the money back to you directly. If it hasn't arrived in 3 working days, reply to this email and we'll look into it."]
   try {
     const res = await fetch("https://api.brevo.com/v3/smtp/email", {
       method: "POST",

@@ -129,6 +129,15 @@ async function linkPayout(supabase: Db, hostId: string): Promise<{ ok: boolean; 
   return error ? { ok: false, message: dbMessage(error, "We couldn't save the Paystack link. Try again later.") } : { ok: true, message: "Connected to Paystack. Their paid tickets can go on sale." }
 }
 
+// Ganor's fee sent back to a host after a cancelled event.
+export async function feeReturned(fd: FormData) {
+  const supabase = await db()
+  if (!supabase) return
+  const { error } = await supabase.rpc("admin_fee_returned", { p_event: String(fd.get("event_id")), p_kobo: Number(fd.get("kobo")) })
+  await flash(error ? "error" : "ok", error ? dbMessage(error, "We couldn't record that. Try again later.") : "Marked as sent back.")
+  revalidatePath("/hq", "layout")
+}
+
 export async function connectPayout(fd: FormData) {
   const supabase = await db()
   if (!supabase) return

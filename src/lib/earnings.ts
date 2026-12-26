@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import type { Database } from "@/lib/database.types"
 
 type Db = SupabaseClient<Database>
-export type Sale = { id: string; at: string; buyer: string; event: string; count: number; paid: number; share: number; refunded: boolean }
+export type Sale = { id: string; at: string; buyer: string; event: string; count: number; paid: number; share: number; refunded: boolean; price?: number; cancelled?: boolean }
 export type EventEarnings = { id: string; title: string; starts_at: string; tickets: number; sales: number; fees: number; refunds: number; take: number }
 export type Earnings = { count: number; tickets: number; takeHome: number; month: number; fees: number; refunded: number; events: EventEarnings[]; sales: Sale[] }
 

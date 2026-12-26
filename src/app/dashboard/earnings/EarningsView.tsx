@@ -97,6 +97,8 @@ export function EarningsView({ e, account, plans }: { e: Earnings; account: Wall
             amount: s.refunded ? `−${n(s.share)}` : `+${n(s.share)}`,
             sub: s.refunded ? "Refunded" : `Paid ${n(s.paid)}`,
             refunded: s.refunded,
+            cancelled: s.cancelled ?? false,
+            sendBack: n(s.cancelled ? s.paid : s.price ?? s.paid),
           }))} />
           {e.count > e.sales.length && <p className="small muted">The {e.sales.length} latest of {e.count.toLocaleString("en-NG")} sales are here. Each event&rsquo;s guest list download has all of them.</p>}
         </section>

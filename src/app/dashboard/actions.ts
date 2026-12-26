@@ -697,10 +697,10 @@ export async function markRefunded(fd: FormData) {
   const { supabase } = await requireHost()
   const { data, error } = await supabase.rpc("host_mark_refunded", { p_order: str(fd, "order_id") })
   if (error) { await flash("error", dbMessage(error, "We couldn't mark that refunded. Try again later.")); return }
-  const r = data as { email: string | null; name: string; total_kobo: number; event: string }
+  const r = data as { email: string | null; name: string; total_kobo: number; refund_kobo: number; cancelled: boolean; event: string }
   const { sendRefundEmail } = await import("@/lib/mail")
   const { formatNaira } = await import("@/lib/ganor")
-  const told = r.email ? await sendRefundEmail({ to: r.email, name: r.name, event: r.event, amount: formatNaira(r.total_kobo) }) : false
+  const told = r.email ? await sendRefundEmail({ to: r.email, name: r.name, event: r.event, amount: formatNaira(r.refund_kobo), cancelled: r.cancelled }) : false
   await flash("ok", `Marked refunded. ${r.name}'s ticket no longer works${told ? ", and we've emailed them" : ""}.`)
   revalidatePath("/dashboard", "layout")
 }

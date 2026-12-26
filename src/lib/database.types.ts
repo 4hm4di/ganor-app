@@ -374,6 +374,8 @@ export type Database = {
       host_mark_refunded: { Args: { p_order: string }; Returns: Json }
       admin_pay_state: { Args: Record<string, never>; Returns: Json }
       admin_link_payout: { Args: { p_key: string; p_mode: string; p_host: string; p_code: string; p_bank_code: string; p_account: string }; Returns: undefined }
+      admin_fees_owed: { Args: Record<string, never>; Returns: Json }
+      admin_fee_returned: { Args: { p_event: string; p_kobo: number }; Returns: undefined }
       set_marketing_consent: { Args: { p_ok: boolean; p_wording: string }; Returns: undefined }
       host_find_guest: { Args: { p_event: string; p_phone: string }; Returns: Json }
       admin_track_ticket: { Args: { p_q: string }; Returns: Json }

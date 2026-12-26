@@ -2,7 +2,7 @@ import Link from "next/link"
 import { formatDate, formatNaira, formatTime } from "@/lib/ganor"
 import { maskAccount } from "@/lib/banks"
 import { planById, naira } from "@/lib/plans"
-import { connectPayout, setPayoutStatus, setPlanPaid } from "../actions"
+import { connectPayout, feeReturned, setPayoutStatus, setPlanPaid } from "../actions"
 import { ConnectButton } from "./ConnectButton"
 import { Icon } from "@/components/Icon"
 import { GanorWallet, type GanorWalletData } from "../GanorWallet"
@@ -51,6 +51,8 @@ export type PlanDue = { event_id: string; title: string; host_name: string; plan
 export type PayIssue = { reference: string; kind: string; outcome: string; amount_kobo: number | null; at: string; buyer: string | null; phone: string | null; event: string | null }
 export type PayState = { mode: "test" | "live"; testers: string[]; issues: PayIssue[] }
 
+export type FeeOwed = { event_id: string; event: string; sales: number; owed_kobo: number; host: string | null; bank_name: string | null; account_number: string | null; account_name: string | null }
+
 // What HQ needs to do about a payment that didn't end in a ticket or a plan.
 const ISSUE: Record<string, string> = {
   sold_out: "Paid after the tickets sold out. No ticket was issued: the host owes them a refund.",
@@ -60,7 +62,7 @@ const ISSUE: Record<string, string> = {
   not_pending: "Paid on an order that was already closed. Check it in Paystack.",
 }
 
-export function PayoutsView({ sp, all, plans, found, trackError, wallet = null, pay = null, keyMode = null, connected = [] }: { pay?: PayState | null; keyMode?: "test" | "live" | null; connected?: string[]; sp: Search; all: PayoutRow[]; plans: PlanDue[]; found: Tracked[] | null; trackError: string; wallet?: GanorWalletData }) {
+export function PayoutsView({ sp, all, plans, found, trackError, wallet = null, pay = null, keyMode = null, connected = [], owed = [] }: { owed?: FeeOwed[]; pay?: PayState | null; keyMode?: "test" | "live" | null; connected?: string[]; sp: Search; all: PayoutRow[]; plans: PlanDue[]; found: Tracked[] | null; trackError: string; wallet?: GanorWalletData }) {
   const tab: Tab = sp.tab === "plans" || sp.tab === "track" ? sp.tab : "accounts"
   const due = plans.filter((p) => !p.paid_at)
   const toCheck = all.filter((r) => r.status === "pending").length
@@ -101,6 +103,27 @@ export function PayoutsView({ sp, all, plans, found, trackError, wallet = null, 
                 <b>{x.amount_kobo ? formatNaira(Number(x.amount_kobo)) : "Payment"} · {x.event ?? "Unknown event"}</b>
                 <small>{x.kind.startsWith("charge.dispute") ? "A buyer opened a dispute with their bank. Answer it in Paystack before the deadline." : ISSUE[x.outcome] ?? x.outcome}</small>
                 <small className="muted">{[x.buyer, x.phone, when(x.at)].filter(Boolean).join(" · ")} · <span className="mono">{x.reference}</span></small>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {owed.length > 0 && (
+        <section className="card stack" style={{ gap: 12 }}>
+          <h2 className="card__title"><Icon name="receipt" />Ganor fees to send back <span className="ptabs__n">{owed.length}</span></h2>
+          <p className="small muted">When an event is cancelled, guests get everything back, so Ganor returns its fee. Send the amount to the host&rsquo;s account from Ganor&rsquo;s bank, then mark it here.</p>
+          <ul className="payissues">
+            {owed.map((f) => (
+              <li key={f.event_id}>
+                <b>{formatNaira(Number(f.owed_kobo))} · {f.host ?? "Host"}</b>
+                <small>{f.event} · {f.sales} {f.sales === 1 ? "sale" : "sales"} refunded</small>
+                <small className="muted">{f.bank_name ? <>{f.bank_name} · <span className="mono">{full ? f.account_number : maskAccount(f.account_number ?? "")}</span> · {f.account_name}{!full && <> · <Link href={href({ full: "1" })}>show full number</Link></>}</> : "No payout account on file"}</small>
+                <form action={feeReturned} style={{ marginTop: 6 }}>
+                  <input type="hidden" name="event_id" value={f.event_id} />
+                  <input type="hidden" name="kobo" value={f.owed_kobo} />
+                  <SubmitButton size="xs" arrow={false} pendingText="Saving…">Mark sent back</SubmitButton>
+                </form>
               </li>
             ))}
           </ul>
